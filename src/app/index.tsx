@@ -1,98 +1,68 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import React from 'react';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+import { StatusBar } from 'expo-status-bar';
 
 export default function HomeScreen() {
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <View className="flex-1 bg-neutral-950">
+      {/* StatusBar configura la barra superior del iPhone (hora, batería) en color blanco */}
+      <StatusBar style="light" />
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      <SafeAreaView className="flex-1 justify-between px-6 py-8">
+        
+        {/* Sección del Logo y Encabezado */}
+        <View className="items-center mt-12">
+          <View className="bg-emerald-500/10 border border-emerald-500/20 p-5 rounded-3xl mb-4">
+            <Text className="text-5xl">🏋️‍♂️</Text>
+          </View>
+          <Text className="text-3xl font-black text-white tracking-tight">
+            GYM<Text className="text-emerald-400">TRACK</Text>
+          </Text>
+          <Text className="text-neutral-400 text-center mt-2 text-sm max-w-[280px]">
+            Registra tus series, progresa con tu coach y supera tus récords personales.
+          </Text>
+        </View>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        {/* Sección de Tarjetas de Información Rápida (Beneficios) */}
+        <View className="space-y-4 my-8">
+          <View className="bg-neutral-900/60 border border-neutral-900 p-4 rounded-2xl flex-row items-center gap-4">
+            <Text className="text-2xl">⚡</Text>
+            <View className="flex-1">
+              <Text className="text-white font-bold text-sm">Offline-First</Text>
+              <Text className="text-neutral-400 text-xs">Entrena en cualquier sótano. Tus datos se guardan al instante.</Text>
+            </View>
+          </View>
 
-        {Platform.OS === 'web' && <WebBadge />}
+          <View className="bg-neutral-900/60 border border-neutral-900 p-4 rounded-2xl flex-row items-center gap-4 mt-3">
+            <Text className="text-2xl">📈</Text>
+            <View className="flex-1">
+              <Text className="text-white font-bold text-sm">Sobrecarga Progresiva</Text>
+              <Text className="text-neutral-400 text-xs">Mira tu historial de cargas de la semana pasada mientras entrenas.</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Sección de Botones de Acción */}
+        <View className="space-y-3">
+          <TouchableOpacity 
+            activeOpacity={0.8}
+            className="bg-emerald-500 py-4 rounded-xl items-center justify-center shadow-lg shadow-emerald-500/20 mb-3"
+            onPress={() => console.log('Entrar como alumno')}
+          >
+            <Text className="text-neutral-950 font-extrabold text-base">Ingresar como Alumno</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            activeOpacity={0.8}
+            className="bg-neutral-900 border border-neutral-800 py-4 rounded-xl items-center justify-center"
+            onPress={() => console.log('Entrar como entrenador')}
+          >
+            <Text className="text-white font-bold text-base">Acceso Entrenador</Text>
+          </TouchableOpacity>
+        </View>
+
       </SafeAreaView>
-    </ThemedView>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
-});
