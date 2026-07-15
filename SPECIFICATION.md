@@ -30,7 +30,8 @@
 
 - **Frontend Híbrido:** React Native + Expo (Managed Workflow), Expo Router for file-based routing, NativeWind for Tailwind CSS styles.
 - **Local Storage:** `react-native-mmkv` (High-performance caching) + `@react-native-community/netinfo` for network boundary listeners.
-- **Backend / Database:** PostgreSQL (Core Relational Engine) connected via an API REST layer.
+- **Biblioteca de Ejercicios:** Catálogo estático basado en `exercises-dataset` (JSON + GIFs) sembrado en el backend PostgreSQL y consumido bajo demanda (con caché selectiva de rutinas en el móvil).
+- **Backend / Database:** PostgreSQL (Core Relational Engine) conectado a una API REST en Node/Laravel.
 
 ---
 
@@ -75,13 +76,17 @@ CREATE TABLE student_relations (
     UNIQUE(student_id, professional_id)
 );
 
--- 5. BIBLIOTECA DE EJERCICIOS (Modelada de forma genérica para el profesional)
+-- 5. BIBLIOTECA DE EJERCICIOS (Modelada con campos del dataset de ejercicios)
 CREATE TABLE exercises (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     professional_id UUID REFERENCES users(id) ON DELETE CASCADE, -- NULL si es ejercicio global del sistema
     name VARCHAR(150) NOT NULL,
-    muscle_group VARCHAR(50) NOT NULL,
-    video_url TEXT
+    body_part VARCHAR(50) NOT NULL, -- Parte del cuerpo objetivo (ej: 'chest')
+    equipment VARCHAR(100) NOT NULL, -- Equipamiento necesario (ej: 'dumbbell')
+    target VARCHAR(100) NOT NULL, -- Músculo objetivo primario (ej: 'biceps')
+    instructions TEXT, -- Instrucciones paso a paso del ejercicio
+    gif_url TEXT, -- URL del GIF de animación
+    image_url TEXT -- URL de la imagen de miniatura
 );
 
 -- 6. PLANTILLAS DE RUTINAS

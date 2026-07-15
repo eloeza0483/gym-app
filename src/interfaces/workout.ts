@@ -1,10 +1,14 @@
-// 1. Ejercicio base de la biblioteca
+// 1. Ejercicio base de la biblioteca (Soporta catálogo del exercises-dataset)
 export interface Exercise {
-  id: string; // UUID
+  id: string; // UUID o ID del catálogo
   professional_id?: string; // Opcional (null si es global del sistema)
   name: string;
-  muscle_group: string;
-  video_url?: string; // Opcional
+  body_part: string; // Ej: "chest", "back"
+  equipment: string; // Ej: "dumbbell", "barbell"
+  target: string; // Ej: "biceps", "abs"
+  instructions?: string; // Pasos en español
+  gif_url?: string; // URL absoluta del GIF
+  image_url?: string; // URL absoluta de la miniatura
 }
 
 // 2. Plantilla de Rutina creada por el profesional (ej: "Torso Enfoque Fuerza")
