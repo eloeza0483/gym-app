@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
-
 import { StatusBar } from "expo-status-bar";
 import { Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { localStore } from "../database/localStore";
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -59,7 +59,10 @@ export default function HomeScreen() {
           <TouchableOpacity
             activeOpacity={0.8}
             className="bg-emerald-500 py-4 rounded-xl items-center justify-center shadow-lg shadow-emerald-500/20 mb-3"
-            onPress={() => router.replace("/(student)/home")}
+            onPress={() => {
+              localStore.set("user_role", "student");
+              router.replace("/(student)/home");
+            }}
           >
             <Text className="text-neutral-950 font-extrabold text-base">
               Ingresar como Alumno
@@ -69,7 +72,10 @@ export default function HomeScreen() {
           <TouchableOpacity
             activeOpacity={0.8}
             className="bg-neutral-900 border border-neutral-800 py-4 rounded-xl items-center justify-center"
-            onPress={() => router.replace("/(coach)/dashboard")}
+            onPress={() => {
+              localStore.set("user_role", "coach");
+              router.replace("/(coach)/dashboard");
+            }}
           >
             <Text className="text-white font-bold text-base">
               Acceso Entrenador

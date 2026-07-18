@@ -1,6 +1,6 @@
-import { MMKV } from "react-native-mmkv";
+import { createMMKV } from "react-native-mmkv";
 // Inicializamos la instancia única de almacenamiento local (Singleton)
-export const storage = new MMKV();
+export const storage = createMMKV();
 
 export const localStore = {
   set: (key: string, value: any): void => {
@@ -33,7 +33,7 @@ export const localStore = {
   },
 
   delete: (key: string): void => {
-    storage.delete(key);
+    storage.remove(key);
   },
 
   clearAll: (): void => {
