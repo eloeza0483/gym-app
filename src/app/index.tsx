@@ -74,7 +74,7 @@ export default function HomeScreen() {
             className="bg-neutral-900 border border-neutral-800 py-4 rounded-xl items-center justify-center"
             onPress={() => {
               localStore.set("user_role", "coach");
-              router.replace("/(coach)/dashboard");
+              router.replace("/(coach)/(tabs)/dashboard");
             }}
           >
             <Text className="text-white font-bold text-base">

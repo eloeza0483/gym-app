@@ -24,7 +24,7 @@ export default function AppTabs() {
           <TabTrigger name="home" href="/" asChild>
             <TabButton>Home</TabButton>
           </TabTrigger>
-          <TabTrigger name="explore" href="/explore" asChild>
+          <TabTrigger name="explore" href="/(coach)/(tabs)/dashboard" asChild>
             <TabButton>Explore</TabButton>
           </TabTrigger>
         </CustomTabList>

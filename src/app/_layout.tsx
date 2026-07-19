@@ -25,7 +25,7 @@ export default function RootLayout() {
     if (userRole === "student" && !inAuthGroup) {
       router.replace("/(student)/home");
     } else if (userRole === "coach" && !inAuthGroup) {
-      router.replace("/(coach)/dashboard");
+      router.replace("/(coach)/(tabs)/dashboard");
     } else if (!userRole && inAuthGroup) {
       // Sin rol dentro de una ruta privada → expulsar al login
       router.replace("/");
