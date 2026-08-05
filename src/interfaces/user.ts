@@ -21,6 +21,8 @@ export interface ProfessionalProfile {
   role_id: number;
   invite_code: string; // Código de vinculación (Ej: GYM-7X92)
   bio?: string;
+  brand_color?: string; // Marca blanca ligera: color de acento HEX (ej. "#FF5733")
+  logo_url?: string; // Marca blanca ligera: logo mostrado en la app del alumno
   is_active: boolean;
 }
 

@@ -45,10 +45,12 @@ src/app/(coach)/
 
 ## 3. Estado en Memoria y Sincronización Local (MMKV)
 
-El rol de Coach requiere acceder a datos offline cuando se encuentra en el gimnasio realizando asesorías en persona. Las siguientes claves se gestionarán en la caché local MMKV:
+> **Decisión (2026-08-02): el Coach NO requiere arquitectura offline-first.** Ninguna acción del coach (crear plantillas, revisar alumnos, dejar notas) necesita funcionar sin señal en el momento exacto en que ocurre — a diferencia del alumno, que sí entrena en sótanos de gimnasio sin cobertura. El offline-first estricto (caché local + cola de sincronización en segundo plano) queda **acotado al flujo `(student)`**; la app del Coach puede tratarse como una app online estándar con estados de carga normales.
+>
+> MMKV se sigue usando en el Coach, pero solo como **caché de lectura** para acelerar la UI (evitar refetch constante), no como fuente de verdad offline-first. Las siguientes claves se gestionan en la caché local MMKV del lado Coach:
 
 | Clave MMKV | Tipo de Datos | Descripción |
 |---|---|---|
 | `user_role` | `string` | Define los permisos (`"coach"`) del flujo actual. |
-| `coach_templates` | `Array<Template>` | Caché local de las plantillas creadas por el entrenador. |
-| `students_cache` | `Array<Student>` | Listado de alumnos y sus estados para visualización offline. |
+| `coach_templates` | `Array<Template>` | Caché local de las plantillas creadas por el entrenador (acelera la UI, no reemplaza al backend). |
+| `students_cache` | `Array<Student>` | Listado de alumnos y sus estados, cacheado para que la lista cargue instantánea al reabrir la app. |
