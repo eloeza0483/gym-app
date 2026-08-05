@@ -8,6 +8,9 @@ export default function CoachLayout() {
       
       {/* 2. La pantalla de creación de plantillas que se apila encima */}
       <Stack.Screen name="templates/create" />
+
+      {/* 3. La asignación de programa a un alumno (cola de rutinas) */}
+      <Stack.Screen name="programs/assign" />
     </Stack>
   );
 }
