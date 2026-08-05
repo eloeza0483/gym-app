@@ -1,58 +1,44 @@
-import { Tabs } from "expo-router";
-import { Platform } from "react-native";
+import React from "react";
+import { useColorScheme } from "react-native";
+import { NativeTabs } from "expo-router/unstable-native-tabs";
+import { Colors } from "@/constants/theme";
+
+const BRAND = "#27C8F5";
 
 export default function StudentLayout() {
+  const scheme = useColorScheme();
+  const colors = Colors[scheme === "light" ? "light" : "dark"];
+
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: "#10b981", // Verde esmeralda para pestaña activa
-        tabBarInactiveTintColor: "#a3a3a3", // Gris neutro para pestaña inactiva
-        headerShown: false, // Oculta la barra de título superior nativa (la maquetaremos a mano)
-        tabBarStyle: {
-          backgroundColor: "#0a0a0a", // Fondo negro mate
-          borderTopColor: "#171717", // Borde superior sutil gris oscuro
-          paddingBottom: Platform.OS === "ios" ? 20 : 10, // Ajuste para el margen inferior según el notch
-          height: Platform.OS === "ios" ? 88 : 68,
-        },
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: "bold",
-        },
-      }}
+    <NativeTabs
+      backgroundColor={colors.background}
+      indicatorColor={colors.backgroundElement}
+      iconColor={{ selected: BRAND, default: colors.textSecondary }}
+      labelStyle={{ selected: { color: BRAND } }}
     >
-      {/* Definimos cada una de las pestañas */}
-      <Tabs.Screen
-        name="home"
-        options={{
-          title: "Inicio",
-          tabBarIcon: ({ color }) => (
-            <Text style={{ color, fontSize: 20 }}>🏠</Text>
-          ),
-        }}
-      />
+      <NativeTabs.Trigger name="home">
+        <NativeTabs.Trigger.Label>Inicio</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "house", selected: "house.fill" }}
+          md="home"
+        />
+      </NativeTabs.Trigger>
 
-      <Tabs.Screen
-        name="active-workout"
-        options={{
-          title: "Entrenar",
-          tabBarIcon: ({ color }) => (
-            <Text style={{ color, fontSize: 20 }}>🏋️‍♂️</Text>
-          ),
-        }}
-      />
+      <NativeTabs.Trigger name="active-workout">
+        <NativeTabs.Trigger.Label>Entrenar</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "dumbbell", selected: "dumbbell.fill" }}
+          md="fitness_center"
+        />
+      </NativeTabs.Trigger>
 
-      <Tabs.Screen
-        name="progress"
-        options={{
-          title: "Progreso",
-          tabBarIcon: ({ color }) => (
-            <Text style={{ color, fontSize: 20 }}>📈</Text>
-          ),
-        }}
-      />
-    </Tabs>
+      <NativeTabs.Trigger name="progress">
+        <NativeTabs.Trigger.Label>Progreso</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          sf="chart.line.uptrend.xyaxis"
+          md="trending_up"
+        />
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }
-
-// Pequeño componente interno para renderizar los iconos de texto/emojis
-import { Text } from "react-native";
