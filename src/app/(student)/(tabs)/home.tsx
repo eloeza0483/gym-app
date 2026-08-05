@@ -1,33 +1,221 @@
-import { useRouter } from "expo-router";
-import { Text, TouchableOpacity, View } from "react-native";
+import { useCallback, useState } from "react";
+import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { localStore } from "../../database/localStore";
+import { useFocusEffect, useRouter } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { localStore } from "@/database/localStore";
+import { CURRENT_STUDENT_ID, STUDENTS_ROSTER } from "@/constants/students";
+import {
+  ProgramDay,
+  RoutineTemplate,
+  StudentProgram,
+} from "@/interfaces/workout";
+import { createWorkoutSession, findIncompleteSession } from "@/utils/workoutSession";
+
+interface NextRoutine {
+  programName: string;
+  dayPosition: number;
+  totalDays: number;
+  template: RoutineTemplate;
+}
 
 export default function StudentHomeScreen() {
   const router = useRouter();
+  const [nextRoutine, setNextRoutine] = useState<NextRoutine | null>(null);
+  const [hasProgramWithoutDays, setHasProgramWithoutDays] = useState(false);
+
+  const currentStudent = STUDENTS_ROSTER.find((s) => s.id === CURRENT_STUDENT_ID);
+
+  // Recarga al ganar foco: el coach puede haber asignado/cambiado el programa
+  // mientras el alumno tenía la app en background.
+  useFocusEffect(
+    useCallback(() => {
+      const programs =
+        localStore.getObject<StudentProgram[]>("student_programs") || [];
+      const activeProgram = programs.find(
+        (p) => p.student_id === CURRENT_STUDENT_ID && p.is_active
+      );
+
+      if (!activeProgram) {
+        setNextRoutine(null);
+        setHasProgramWithoutDays(false);
+        return;
+      }
+
+      const allDays =
+        localStore.getObject<ProgramDay[]>("program_days") || [];
+      const days = allDays
+        .filter((d) => d.program_id === activeProgram.id)
+        .sort((a, b) => a.day_position - b.day_position);
+
+      if (days.length === 0) {
+        setNextRoutine(null);
+        setHasProgramWithoutDays(true);
+        return;
+      }
+      setHasProgramWithoutDays(false);
+
+      // La cola es circular: si current_position se pasa del total de días
+      // (o el programa se guardó con un valor desfasado), se envuelve al día 1.
+      const normalizedPosition =
+        (((activeProgram.current_position - 1) % days.length) + days.length) %
+          days.length +
+        1;
+      const nextDay =
+        days.find((d) => d.day_position === normalizedPosition) || days[0];
+
+      const templates =
+        localStore.getObject<RoutineTemplate[]>("routine_templates") || [];
+      const template = templates.find((t) => t.id === nextDay.template_id);
+
+      if (!template) {
+        setNextRoutine(null);
+        return;
+      }
+
+      setNextRoutine({
+        programName: activeProgram.name,
+        dayPosition: nextDay.day_position,
+        totalDays: days.length,
+        template,
+      });
+    }, [])
+  );
 
   const handleLogout = () => {
     localStore.delete("user_role");
     router.replace("/");
   };
 
+  const handleStartWorkout = () => {
+    if (!nextRoutine) return;
+
+    // Si ya hay un entrenamiento sin terminar, se retoma en vez de crear uno
+    // nuevo (evita sesiones duplicadas si el alumno salió a medio camino).
+    const incomplete = findIncompleteSession(CURRENT_STUDENT_ID);
+    const sessionId =
+      incomplete?.id ?? createWorkoutSession(CURRENT_STUDENT_ID, nextRoutine.template);
+
+    router.push(`/(student)/workout/active?sessionId=${sessionId}`);
+  };
+
   return (
-    <View className="flex-1 bg-neutral-950">
-      <SafeAreaView className="flex-1 px-6 justify-center items-center">
-        <Text className="text-4xl">👋</Text>
-        <Text className="text-2xl font-black text-white mt-4 text-center">
-          ¡Hola, Alumno!
-        </Text>
-        <Text className="text-neutral-400 text-center mt-2 text-sm max-w-[280px]">
-          Esta será tu pantalla principal de entrenamiento. Muy pronto
-          cargaremos tu rutina aquí.
-        </Text>
-        <TouchableOpacity
-          onPress={handleLogout}
-          className="mt-10 bg-red-600 px-6 py-3 rounded-xl"
+    <View className="flex-1 bg-ink-950">
+      <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingHorizontal: 24,
+            paddingTop: 16,
+            paddingBottom: 40,
+          }}
         >
-          <Text className="text-white font-bold">🚪 Cerrar Sesión</Text>
-        </TouchableOpacity>
+          {/* Cabecera con saludo y logout */}
+          <View className="flex-row justify-between items-center mb-8">
+            <View>
+              <Text className="text-neutral-400 text-xs font-semibold uppercase tracking-widest">
+                Hoy
+              </Text>
+              <Text className="text-3xl font-black text-white mt-1">
+                ¡Hola{currentStudent ? `, ${currentStudent.name.split(" ")[0]}` : ""}!
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={handleLogout}
+              activeOpacity={0.7}
+              className="w-10 h-10 rounded-full bg-ink-900 border border-ink-800 justify-center items-center"
+            >
+              <SymbolView
+                name="rectangle.portrait.and.arrow.right"
+                tintColor="#a3a3a3"
+                size={16}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {nextRoutine ? (
+            <View className="bg-ink-900 border border-ink-800 rounded-3xl p-6">
+              <View className="flex-row justify-between items-center mb-4">
+                <Text
+                  className="text-[10px] font-bold text-brand-500 uppercase tracking-widest flex-1 pr-2"
+                  numberOfLines={1}
+                >
+                  {nextRoutine.programName}
+                </Text>
+                <View className="bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-full">
+                  <Text className="text-[10px] font-semibold text-brand-500 uppercase">
+                    Día {nextRoutine.dayPosition} de {nextRoutine.totalDays}
+                  </Text>
+                </View>
+              </View>
+
+              <Text className="text-2xl font-black text-white mb-1">
+                {nextRoutine.template.name}
+              </Text>
+              <Text className="text-neutral-400 text-sm mb-6">
+                {nextRoutine.template.exercises?.length ?? 0}{" "}
+                {(nextRoutine.template.exercises?.length ?? 0) === 1
+                  ? "ejercicio"
+                  : "ejercicios"}
+              </Text>
+
+              {/* Lista breve de ejercicios de la rutina de hoy */}
+              <View className="mb-6">
+                {(nextRoutine.template.exercises ?? []).map((ex, idx, arr) => (
+                  <View
+                    key={ex.id || `${idx}-${ex.exercise_id}`}
+                    className={`flex-row items-center py-2.5 ${
+                      idx !== arr.length - 1 ? "border-b border-ink-800" : ""
+                    }`}
+                  >
+                    <View className="w-6 h-6 rounded-full bg-ink-800 justify-center items-center mr-3">
+                      <Text className="text-[10px] font-bold text-neutral-400">
+                        {idx + 1}
+                      </Text>
+                    </View>
+                    <Text
+                      className="text-white text-sm font-semibold flex-1"
+                      numberOfLines={1}
+                    >
+                      {ex.name}
+                    </Text>
+                    <Text className="text-neutral-500 text-xs">
+                      {ex.sets?.length || ex.target_sets || 0} series
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              <TouchableOpacity
+                onPress={handleStartWorkout}
+                activeOpacity={0.85}
+                className="bg-brand-500 py-4 rounded-2xl flex-row justify-center items-center shadow-lg shadow-brand-500/20"
+              >
+                <SymbolView name="play.fill" tintColor="#000000" size={16} />
+                <Text className="text-ink-950 font-black text-sm uppercase tracking-wider ml-2">
+                  Comenzar Entrenamiento
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View className="bg-ink-900 border border-dashed border-ink-800 rounded-3xl p-8 items-center mt-4">
+              <SymbolView
+                name="figure.strengthtraining.traditional"
+                tintColor="#27C8F5"
+                size={40}
+              />
+              <Text className="text-white font-bold text-base mt-4 text-center">
+                {hasProgramWithoutDays
+                  ? "Tu programa aún no tiene rutinas"
+                  : "Aún no tienes un programa asignado"}
+              </Text>
+              <Text className="text-neutral-500 text-xs text-center mt-2 max-w-[240px]">
+                Pídele a tu coach que te asigne una rutina para empezar a
+                entrenar.
+              </Text>
+            </View>
+          )}
+        </ScrollView>
       </SafeAreaView>
     </View>
   );

@@ -12,7 +12,7 @@ export default function CoachSettingsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-neutral-950">
+    <View className="flex-1 bg-ink-950">
       <SafeAreaView className="flex-1 px-6 justify-center items-center">
         <Text className="text-4xl">⚙️</Text>
         <Text className="text-2xl font-black text-white mt-4 text-center">

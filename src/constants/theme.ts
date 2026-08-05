@@ -18,8 +18,8 @@ export const Colors = {
   dark: {
     text: '#ffffff',
     background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
+    backgroundElement: '#141414',
+    backgroundSelected: '#1F1F1F',
     textSecondary: '#B0B4BA',
   },
 } as const;

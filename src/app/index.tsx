@@ -7,18 +7,18 @@ import { localStore } from "../database/localStore";
 export default function HomeScreen() {
   const router = useRouter();
   return (
-    <View className="flex-1 bg-neutral-950">
+    <View className="flex-1 bg-ink-950">
       {/* StatusBar configura la barra superior del iPhone (hora, batería) en color blanco */}
       <StatusBar style="light" />
 
       <SafeAreaView className="flex-1 justify-between px-6 py-8">
         {/* Sección del Logo y Encabezado */}
         <View className="items-center mt-12">
-          <View className="bg-emerald-500/10 border border-emerald-500/20 p-5 rounded-3xl mb-4">
+          <View className="bg-brand-500/10 border border-brand-500/20 p-5 rounded-3xl mb-4">
             <Text className="text-5xl">🏋️‍♂️</Text>
           </View>
           <Text className="text-3xl font-black text-white tracking-tight">
-            GYM<Text className="text-emerald-400">TRACK</Text>
+            GYM<Text className="text-brand-400">TRACK</Text>
           </Text>
           <Text className="text-neutral-400 text-center mt-2 text-sm max-w-[280px]">
             Registra tus series, progresa con tu coach y supera tus récords
@@ -28,7 +28,7 @@ export default function HomeScreen() {
 
         {/* Sección de Tarjetas de Información Rápida (Beneficios) */}
         <View className="space-y-4 my-8">
-          <View className="bg-neutral-900/60 border border-neutral-900 p-4 rounded-2xl flex-row items-center gap-4">
+          <View className="bg-ink-900/60 border border-ink-900 p-4 rounded-2xl flex-row items-center gap-4">
             <Text className="text-2xl">⚡</Text>
             <View className="flex-1">
               <Text className="text-white font-bold text-sm">
@@ -40,7 +40,7 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <View className="bg-neutral-900/60 border border-neutral-900 p-4 rounded-2xl flex-row items-center gap-4 mt-3">
+          <View className="bg-ink-900/60 border border-ink-900 p-4 rounded-2xl flex-row items-center gap-4 mt-3">
             <Text className="text-2xl">📈</Text>
             <View className="flex-1">
               <Text className="text-white font-bold text-sm">
@@ -58,20 +58,20 @@ export default function HomeScreen() {
         <View className="space-y-3">
           <TouchableOpacity
             activeOpacity={0.8}
-            className="bg-emerald-500 py-4 rounded-xl items-center justify-center shadow-lg shadow-emerald-500/20 mb-3"
+            className="bg-brand-500 py-4 rounded-xl items-center justify-center shadow-lg shadow-brand-500/20 mb-3"
             onPress={() => {
               localStore.set("user_role", "student");
-              router.replace("/(student)/home");
+              router.replace("/(student)/(tabs)/home");
             }}
           >
-            <Text className="text-neutral-950 font-extrabold text-base">
+            <Text className="text-ink-950 font-extrabold text-base">
               Ingresar como Alumno
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.8}
-            className="bg-neutral-900 border border-neutral-800 py-4 rounded-xl items-center justify-center"
+            className="bg-ink-900 border border-ink-800 py-4 rounded-xl items-center justify-center"
             onPress={() => {
               localStore.set("user_role", "coach");
               router.replace("/(coach)/(tabs)/dashboard");

@@ -37,7 +37,7 @@ export default function CoachTemplatesScreen() {
   };
 
   return (
-    <View className="flex-1 bg-neutral-950">
+    <View className="flex-1 bg-ink-950">
       <SafeAreaView className="flex-1 px-6 pt-4" edges={["top", "left", "right"]}>
         <View className="flex-row justify-between items-center mb-6">
           <View>
@@ -50,16 +50,16 @@ export default function CoachTemplatesScreen() {
             <TouchableOpacity
               onPress={handleCreateNew}
               activeOpacity={0.8}
-              className="bg-emerald-500 w-10 h-10 rounded-full justify-center items-center"
+              className="bg-brand-500 w-10 h-10 rounded-full justify-center items-center"
             >
-              <Text className="text-neutral-950 font-black text-xl">+</Text>
+              <Text className="text-ink-950 font-black text-xl">+</Text>
             </TouchableOpacity>
           )}
         </View>
 
         {templates.length === 0 ? (
           <View className="flex-1 justify-center items-center pb-12">
-            <View className="w-20 h-20 bg-neutral-900 border border-neutral-800 rounded-full justify-center items-center mb-4">
+            <View className="w-20 h-20 bg-ink-900 border border-ink-800 rounded-full justify-center items-center mb-4">
               <Text className="text-3xl">📋</Text>
             </View>
             <Text className="text-xl font-bold text-white text-center">
@@ -71,9 +71,9 @@ export default function CoachTemplatesScreen() {
             <TouchableOpacity
               onPress={handleCreateNew}
               activeOpacity={0.8}
-              className="bg-emerald-500 px-6 py-3.5 rounded-2xl shadow-lg shadow-emerald-500/10"
+              className="bg-brand-500 px-6 py-3.5 rounded-2xl shadow-lg shadow-brand-500/10"
             >
-              <Text className="text-neutral-950 font-bold text-sm">
+              <Text className="text-ink-950 font-bold text-sm">
                 Crear Primera Plantilla
               </Text>
             </TouchableOpacity>
@@ -86,7 +86,7 @@ export default function CoachTemplatesScreen() {
             {templates.map((item) => (
               <View
                 key={item.id}
-                className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5 mb-4"
+                className="bg-ink-900 border border-ink-800 rounded-2xl p-5 mb-4"
               >
                 <View className="flex-row justify-between items-start">
                   <View className="flex-1 pr-2">
@@ -99,8 +99,8 @@ export default function CoachTemplatesScreen() {
                       </Text>
                     ) : null}
                   </View>
-                  <View className="bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
-                    <Text className="text-[10px] font-semibold text-emerald-500 uppercase">
+                  <View className="bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-full">
+                    <Text className="text-[10px] font-semibold text-brand-500 uppercase">
                       {item.exercises.length}{" "}
                       {item.exercises.length === 1 ? "ejercicio" : "ejercicios"}
                     </Text>
@@ -108,7 +108,7 @@ export default function CoachTemplatesScreen() {
                 </View>
 
                 {/* Vista previa compacta de ejercicios en la tarjeta */}
-                <View className="border-t border-neutral-800/60 mt-4 pt-3">
+                <View className="border-t border-ink-800/60 mt-4 pt-3">
                   {item.exercises.slice(0, 3).map((ex, index) => (
                     <Text key={index} className="text-neutral-400 text-xs mt-1">
                       • {ex.name} ({ex.target_sets}x{ex.target_reps})

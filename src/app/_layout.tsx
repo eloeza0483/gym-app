@@ -23,7 +23,7 @@ export default function RootLayout() {
       segments[0] === "(student)" || segments[0] === "(coach)";
     // Si ya tiene rol y está en el Login (fuera del grupo privado), lo redirigimos
     if (userRole === "student" && !inAuthGroup) {
-      router.replace("/(student)/home");
+      router.replace("/(student)/(tabs)/home");
     } else if (userRole === "coach" && !inAuthGroup) {
       router.replace("/(coach)/(tabs)/dashboard");
     } else if (!userRole && inAuthGroup) {
