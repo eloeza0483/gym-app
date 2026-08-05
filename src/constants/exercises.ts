@@ -47,6 +47,7 @@ export const EXERCISES_CATALOG: Exercise[] = [
     body_part: "back",
     equipment: "bodyweight",
     target: "espalda",
+    tracking_type: "bodyweight_assisted",
     instructions: "Sujeta la barra con agarre prono y jala tu cuerpo hacia arriba hasta que la barbilla pase la barra.",
   },
   {
