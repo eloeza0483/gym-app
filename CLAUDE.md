@@ -20,6 +20,10 @@ npm run lint            # expo lint
 
 **Never use Expo Go** — this project has custom native modules (`react-native-mmkv`, `expo-symbols`, `expo-glass-effect`) that Expo Go can't load. Always use `npm run ios`/`expo run:ios` (development build). If the simulator shows an "Expo Go" banner or Metro loops "connection terminated... not responding", that's a stale Expo Go session stuck in the simulator, not a stuck build — check whether `xcodebuild`/`clang` is actually still running before assuming the build is hung.
 
+## Workflow
+
+At the end of a working session (a meaningful chunk of changes, not every single edit), if there are uncommitted changes, proactively suggest making a commit rather than waiting to be asked — this project has a history of real work piling up uncommitted across sessions (see `git log` vs. `PROGRESS.md` steps for examples).
+
 ## Architecture
 
 **No backend yet.** Everything is local-first placeholder data via `react-native-mmkv`, wrapped by `src/database/localStore.ts` (`set`/`getObject<T>`/`getString`/`delete`). Every domain collection (`routine_templates`, `student_programs`, `program_days`, `workout_sessions`, `session_exercises`, `session_sets`) is stored as one whole JSON array under a single string key — the universal write pattern is read-the-array, map/filter/append, write-the-whole-array-back (see `src/utils/workoutSession.ts` or `src/app/(coach)/programs/assign.tsx` for the canonical example). There is no auth: `CURRENT_STUDENT_ID` (`src/constants/students.ts`) and a hardcoded `"coach-1"` stand in for the logged-in user until real JWT auth ships (planned design is in `SPECIFICATION.md` §4).
