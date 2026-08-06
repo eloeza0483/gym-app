@@ -1,15 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  InputAccessoryView,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { Image } from "expo-image";
+import * as Haptics from "expo-haptics";
+import Animated, {
+  Easing,
+  LinearTransition,
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -18,6 +33,8 @@ import { EXERCISES_CATALOG } from "@/constants/exercises";
 import {
   RoutineTemplate,
   SessionSet,
+  SET_TYPE_LABELS,
+  SetType,
   TrackingType,
   WorkoutSession,
 } from "@/interfaces/workout";
@@ -34,12 +51,97 @@ import {
 
 const DEFAULT_REST_SECONDS = 60;
 const REST_PRESETS = [30, 60, 90, 120];
+const SET_INPUT_ACCESSORY_ID = "workout-set-input-accessory";
+
+const CARD_SLIDE_DISTANCE = 28;
+const CARD_ENTER_DURATION = 240;
+const CARD_EXIT_DURATION = 180;
+const COMPLETE_ADVANCE_DELAY_MS = 260;
+// Con esta cantidad de series o menos, la tira de historial reparte las
+// fichas a lo ancho completo en vez de dejar espacio vacío; con más,
+// cambia a modo scroll con fichas de ancho fijo.
+const HISTORY_STRIP_FILL_MAX_ITEMS = 5;
+
+// Color por tipo de serie — "normal" no lleva badge (es el caso por
+// default, marcarlo sería ruido visual constante).
+const SET_TYPE_COLORS: Partial<Record<SetType, string>> = {
+  warmup: "#f59e0b",
+  drop: "#a855f7",
+  failure: "#ef4444",
+};
+
+type NavDirection = "forward" | "back" | "none";
+
+// Animaciones custom (en vez de los builders FadeIn/FadeOut) porque necesitamos
+// combinar opacity + translateX, y `withInitialValues` de FadeIn solo tipa opacity.
+function cardEnterAnimation(direction: NavDirection) {
+  "worklet";
+  const fromX =
+    direction === "none" ? 0 : direction === "forward" ? CARD_SLIDE_DISTANCE : -CARD_SLIDE_DISTANCE;
+  return () => {
+    "worklet";
+    return {
+      initialValues: { opacity: 0, transform: [{ translateX: fromX }] },
+      animations: {
+        opacity: withTiming(1, {
+          duration: CARD_ENTER_DURATION,
+          easing: Easing.out(Easing.cubic),
+        }),
+        transform: [
+          {
+            translateX: withTiming(0, {
+              duration: CARD_ENTER_DURATION,
+              easing: Easing.out(Easing.cubic),
+            }),
+          },
+        ],
+      },
+    };
+  };
+}
+
+function cardExitAnimation() {
+  "worklet";
+  return () => {
+    "worklet";
+    return {
+      initialValues: { opacity: 1 },
+      animations: {
+        opacity: withTiming(0, {
+          duration: CARD_EXIT_DURATION,
+          easing: Easing.in(Easing.cubic),
+        }),
+      },
+    };
+  };
+}
+
+function historyChipEnterAnimation() {
+  "worklet";
+  return {
+    initialValues: { opacity: 0, transform: [{ translateX: 12 }, { scale: 0.9 }] },
+    animations: {
+      opacity: withTiming(1, { duration: 200 }),
+      transform: [
+        { translateX: withTiming(0, { duration: 200 }) },
+        { scale: withTiming(1, { duration: 200 }) },
+      ],
+    },
+  };
+}
 
 function formatMMSS(totalSeconds: number): string {
   const clamped = Math.max(0, Math.floor(totalSeconds));
   const m = Math.floor(clamped / 60);
   const s = clamped % 60;
   return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+// El feedback táctil es decorativo — de vez en cuando el bridge nativo no
+// tiene el módulo listo justo tras un reload y truena una promesa sin
+// atrapar (pantalla roja). No debe romper la interacción por eso.
+function safeHaptic(trigger: () => Promise<void>) {
+  trigger().catch(() => {});
 }
 
 // Borrador local por serie: se edita en cada tecla, pero solo se persiste en
@@ -130,21 +232,43 @@ export default function ActiveWorkoutScreen() {
     Record<string, SessionSet[] | undefined>
   >({});
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
+  // Qué serie va a quedar activa cuando termine el descanso, capturado al
+  // iniciar el descanso — no se recalcula en vivo porque el avance
+  // automático (retrasado 260ms) mueve el puntero mientras el descanso
+  // sigue corriendo, detrás de la pantalla completa que ya no lo muestra.
+  const [restContext, setRestContext] = useState<{
+    targetStepId: string | null;
+    originExerciseId: string;
+  } | null>(null);
   const [restOverrideSeconds, setRestOverrideSeconds] = useState<number | null>(null);
   const [isRestPickerVisible, setIsRestPickerVisible] = useState(false);
   const [nowTick, setNowTick] = useState(Date.now());
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
   // El puntero a la serie actual es un id, nunca un índice — así ninguna
   // mutación (borrar/agregar) puede dejarlo apuntando a algo que ya no existe.
   const [currentStepId, setCurrentStepId] = useState<string | null>(null);
+  // Dirección de la última navegación, para animar la tarjeta de serie actual
+  // hacia el lado correcto (o solo fundido si no aplica, ej. al borrar).
+  const [navDirection, setNavDirection] = useState<NavDirection>("forward");
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const completionScale = useSharedValue(1);
+  const completionProgress = useSharedValue(0);
 
   const steps: Step[] = useMemo(
     () => groups.flatMap((g) => g.sets.map((set) => ({ group: g, set }))),
     [groups]
   );
   const currentStepIndex = steps.findIndex((s) => s.set.id === currentStepId);
+  // Hasta dónde se puede navegar con "siguiente": la primera serie sin
+  // completar (o el final, si ya está todo hecho). Así se puede volver a
+  // donde ibas después de retroceder a revisar, sin poder saltarte de un
+  // salto una serie que todavía no has hecho.
+  const firstIncompleteIndex = steps.findIndex((s) => !s.set.is_completed);
+  const maxNavigableIndex = firstIncompleteIndex === -1 ? steps.length - 1 : firstIncompleteIndex;
   const currentStep = currentStepIndex >= 0 ? steps[currentStepIndex] : undefined;
 
   // Carga inicial: sesión + ejercicios + series, el mapa de rest_seconds
@@ -206,12 +330,43 @@ export default function ActiveWorkoutScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (advanceTimeoutRef.current) clearTimeout(advanceTimeoutRef.current);
+    };
+  }, []);
+
+  // Mientras el teclado está abierto, el pie con Terminar/Descartar se
+  // esconde para que la tarjeta de la serie actual (y su botón de completar)
+  // se quede con todo el espacio vertical disponible.
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showSub = Keyboard.addListener(showEvent, () => setIsKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setIsKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
   const elapsedSeconds = session
     ? (nowTick - new Date(session.started_at).getTime()) / 1000
     : 0;
   const restRemainingSeconds = restEndsAt
     ? Math.max(0, (restEndsAt - nowTick) / 1000)
     : 0;
+
+  // Cuando el descanso llega a 0 solo, se cierra la pantalla de descanso
+  // sola y avisa con un haptic — "Saltar" es la salida manual, esta es la
+  // salida por tiempo cumplido.
+  useEffect(() => {
+    if (restEndsAt && nowTick >= restEndsAt) {
+      setRestEndsAt(null);
+      setRestContext(null);
+      safeHaptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+    }
+  }, [nowTick, restEndsAt]);
 
   const exerciseFor = useCallback((exerciseId: string) => {
     return EXERCISES_CATALOG.find((e) => e.id === exerciseId);
@@ -308,14 +463,6 @@ export default function ActiveWorkoutScreen() {
     persistSet(group, set, parsedOverridesFromDraft(set.id));
   };
 
-  const handleStartRest = (group: WorkoutExerciseGroup) => {
-    const restSeconds =
-      restOverrideSeconds ??
-      restSecondsByExercise[group.sessionExercise.exercise_id] ??
-      DEFAULT_REST_SECONDS;
-    setRestEndsAt(Date.now() + restSeconds * 1000);
-  };
-
   const handleToggleComplete = (group: WorkoutExerciseGroup, set: SessionSet) => {
     const willComplete = !set.is_completed;
     persistSet(group, set, {
@@ -323,13 +470,44 @@ export default function ActiveWorkoutScreen() {
       is_completed: willComplete,
     });
 
-    if (willComplete) {
-      const restSeconds =
-        restOverrideSeconds ?? restSecondsByExercise[group.sessionExercise.exercise_id];
-      if (restSeconds) setRestEndsAt(Date.now() + restSeconds * 1000);
+    safeHaptic(() =>
+      Haptics.impactAsync(
+        willComplete ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light
+      )
+    );
 
+    if (advanceTimeoutRef.current) {
+      clearTimeout(advanceTimeoutRef.current);
+      advanceTimeoutRef.current = null;
+    }
+
+    if (willComplete) {
+      // Mismo fallback que el botón manual de "Descanso": si el coach no
+      // configuró rest_seconds para este ejercicio, se usa el default de la
+      // app en vez de no descansar — aplica igual entre series de un mismo
+      // ejercicio que al pasar al siguiente, porque el descanso siempre
+      // corresponde al ejercicio que se acaba de completar.
+      const restSeconds =
+        restOverrideSeconds ??
+        restSecondsByExercise[group.sessionExercise.exercise_id] ??
+        DEFAULT_REST_SECONDS;
+      setRestEndsAt(Date.now() + restSeconds * 1000);
+
+      // Se retrasa el avance para que el pop del botón de completar se vea
+      // antes de que la tarjeta cambie de serie — si no, React agrupa ambos
+      // cambios en el mismo commit y se siente instantáneo/confuso.
       const nextStep = steps[currentStepIndex + 1];
-      if (nextStep) setCurrentStepId(nextStep.set.id);
+      setRestContext({
+        targetStepId: nextStep ? nextStep.set.id : null,
+        originExerciseId: group.sessionExercise.exercise_id,
+      });
+      if (nextStep) {
+        setNavDirection("forward");
+        advanceTimeoutRef.current = setTimeout(() => {
+          setCurrentStepId(nextStep.set.id);
+          advanceTimeoutRef.current = null;
+        }, COMPLETE_ADVANCE_DELAY_MS);
+      }
     }
   };
 
@@ -346,7 +524,12 @@ export default function ActiveWorkoutScreen() {
   };
 
   const handleDeleteSet = (group: WorkoutExerciseGroup, set: SessionSet) => {
+    if (advanceTimeoutRef.current) {
+      clearTimeout(advanceTimeoutRef.current);
+      advanceTimeoutRef.current = null;
+    }
     const oldIndex = steps.findIndex((s) => s.set.id === set.id);
+    if (set.id === currentStepId) setNavDirection("none");
     deleteSessionSet(set.id);
 
     setGroups((prev) => {
@@ -376,11 +559,25 @@ export default function ActiveWorkoutScreen() {
   };
 
   const handlePrev = () => {
-    if (currentStepIndex > 0) setCurrentStepId(steps[currentStepIndex - 1].set.id);
+    if (advanceTimeoutRef.current) {
+      clearTimeout(advanceTimeoutRef.current);
+      advanceTimeoutRef.current = null;
+    }
+    if (currentStepIndex > 0) {
+      safeHaptic(() => Haptics.selectionAsync());
+      setNavDirection("back");
+      setCurrentStepId(steps[currentStepIndex - 1].set.id);
+    }
   };
 
   const handleNext = () => {
-    if (currentStepIndex < steps.length - 1) {
+    if (advanceTimeoutRef.current) {
+      clearTimeout(advanceTimeoutRef.current);
+      advanceTimeoutRef.current = null;
+    }
+    if (currentStepIndex >= 0 && currentStepIndex < maxNavigableIndex) {
+      safeHaptic(() => Haptics.selectionAsync());
+      setNavDirection("forward");
       setCurrentStepId(steps[currentStepIndex + 1].set.id);
     }
   };
@@ -430,6 +627,11 @@ export default function ActiveWorkoutScreen() {
   const currentGroup = currentStep?.group;
   const currentSet = currentStep?.set;
   const currentExerciseId = currentGroup?.sessionExercise.exercise_id;
+  // Serie objetivo del descanso activo, resuelta desde el id capturado al
+  // iniciar el descanso (ver restContext) — no desde el puntero en vivo.
+  const restTargetStep = restContext?.targetStepId
+    ? steps.find((s) => s.set.id === restContext.targetStepId)
+    : undefined;
   const currentTrackingType = currentExerciseId
     ? trackingTypeFor(currentExerciseId)
     : "weight_reps";
@@ -444,10 +646,41 @@ export default function ActiveWorkoutScreen() {
     ? currentGroup.sets.findIndex((s) => s.id === currentSet.id) + 1
     : 0;
   const totalInExercise = currentGroup?.sets.length ?? 0;
+  // Historial visual de este ejercicio: solo lo ya completado, en orden — va
+  // creciendo serie a serie a medida que el alumno avanza.
+  const completedSetsForExercise = useMemo(
+    () => (currentGroup?.sets ?? []).filter((s) => s.is_completed),
+    [currentGroup]
+  );
+
+  useEffect(() => {
+    const isDone = currentSet?.is_completed ?? false;
+    completionProgress.value = withTiming(isDone ? 1 : 0, { duration: 180 });
+    completionScale.value = isDone
+      ? withSequence(
+          withTiming(1.16, { duration: 110, easing: Easing.out(Easing.quad) }),
+          withSpring(1, { damping: 9, stiffness: 180 })
+        )
+      : withTiming(1, { duration: 120 });
+  }, [currentSet?.id, currentSet?.is_completed, completionProgress, completionScale]);
+
+  const completionButtonAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: completionScale.value }],
+    backgroundColor: interpolateColor(
+      completionProgress.value,
+      [0, 1],
+      ["rgba(39, 200, 245, 0)", "#27C8F5"]
+    ),
+    borderColor: interpolateColor(
+      completionProgress.value,
+      [0, 1],
+      ["#1F1F1F", "#27C8F5"]
+    ),
+  }));
 
   return (
     <View className="flex-1 bg-ink-950">
-      <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
+      <SafeAreaView className="flex-1" edges={["top", "left", "right", "bottom"]}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           className="flex-1"
@@ -457,16 +690,24 @@ export default function ActiveWorkoutScreen() {
             <TouchableOpacity onPress={() => router.back()}>
               <Text className="text-neutral-400 text-sm font-semibold">Salir</Text>
             </TouchableOpacity>
-            <Text className="text-base font-extrabold text-white" numberOfLines={1}>
+            <Text
+              className="flex-1 text-base font-extrabold text-white text-center mx-2"
+              numberOfLines={1}
+            >
               {session?.name ?? ""}
             </Text>
-            <TouchableOpacity onPress={() => setIsRestPickerVisible(true)}>
-              <SymbolView
-                name="timer"
-                tintColor={restOverrideSeconds ? "#27C8F5" : "#a3a3a3"}
-                size={20}
-              />
-            </TouchableOpacity>
+            <View className="flex-row items-center">
+              <TouchableOpacity onPress={() => setIsRestPickerVisible(true)} className="ml-4">
+                <SymbolView
+                  name="timer"
+                  tintColor={restOverrideSeconds ? "#27C8F5" : "#a3a3a3"}
+                  size={20}
+                />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleDiscard} className="ml-4">
+                <SymbolView name="trash" tintColor="#737373" size={19} />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Barra de stats en vivo */}
@@ -497,21 +738,6 @@ export default function ActiveWorkoutScreen() {
             </View>
           </View>
 
-          {/* Banner de descanso */}
-          {restRemainingSeconds > 0 && (
-            <View className="mx-5 mt-3 bg-brand-500/10 border border-brand-500/20 rounded-2xl p-3 flex-row items-center justify-between">
-              <View className="flex-row items-center">
-                <SymbolView name="timer" tintColor="#27C8F5" size={18} />
-                <Text className="text-brand-500 font-bold text-sm ml-2">
-                  Descanso: {formatMMSS(restRemainingSeconds)}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setRestEndsAt(null)}>
-                <Text className="text-neutral-400 text-xs font-bold">Saltar</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
           {!currentStep || !currentGroup || !currentSet || !currentDraft ? (
             <View className="flex-1 items-center justify-center px-6">
               <SymbolView
@@ -530,11 +756,11 @@ export default function ActiveWorkoutScreen() {
             <View className="flex-1 px-5 pt-3 pb-1">
               {/* Miniatura del siguiente ejercicio */}
               {nextExerciseId && (
-                <View className="flex-row items-center justify-end mb-2">
-                  <Text className="text-neutral-500 text-[10px] font-bold uppercase mr-2">
+                <View className="items-center mb-3">
+                  <Text className="text-neutral-500 text-[10px] font-bold uppercase mb-1.5">
                     Siguiente
                   </Text>
-                  <View className="flex-row items-center bg-ink-900 border border-ink-800 rounded-full pl-1 pr-3 py-1">
+                  <View className="flex-row items-center self-center bg-ink-900 border border-ink-800 rounded-full pl-1 pr-3 py-1">
                     <View className="w-6 h-6 rounded-full bg-ink-800 items-center justify-center overflow-hidden">
                       {exerciseImageFor(nextExerciseId) ? (
                         <Image
@@ -560,66 +786,97 @@ export default function ActiveWorkoutScreen() {
               )}
 
               {/* Tarjeta grande de la serie actual */}
-              <View className="flex-1 bg-ink-900 border border-ink-800 rounded-3xl px-6 py-5 items-center">
-                <View className="w-24 h-24 rounded-2xl bg-ink-800 items-center justify-center mb-3 overflow-hidden">
-                  {exerciseImageFor(currentExerciseId!) ? (
-                    <Image
-                      source={{ uri: exerciseImageFor(currentExerciseId!) }}
-                      style={{ width: 96, height: 96 }}
-                      contentFit="cover"
-                    />
-                  ) : (
-                    <SymbolView
-                      name="figure.strengthtraining.traditional"
-                      tintColor="#27C8F5"
-                      size={40}
-                    />
-                  )}
-                </View>
-
-                <Text
-                  className="text-white font-black text-lg text-center"
-                  numberOfLines={2}
+              <View className="flex-1 bg-ink-900 border border-ink-800 rounded-3xl overflow-hidden">
+              <ScrollView
+                contentContainerStyle={styles.cardScrollContent}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                showsVerticalScrollIndicator={false}
+              >
+                <Animated.View
+                  layout={LinearTransition.duration(220).easing(Easing.out(Easing.cubic))}
+                  style={styles.cardContent}
                 >
-                  {exerciseNameFor(currentExerciseId!)}
-                </Text>
-                <Text className="text-brand-500 font-bold text-xs mt-1 uppercase tracking-wide">
-                  Serie {positionInExercise} de {totalInExercise}
-                </Text>
-                <Text className="text-neutral-500 text-[11px] mt-1">
-                  Anterior: {formatPreviousSet(currentPrevious, currentTrackingType)}
-                </Text>
-
-                <View className="flex-row items-center mt-4 justify-center">
-                  {TRACKING_FIELDS[currentTrackingType].map((f) => (
-                    <View key={f.key} className="items-center mx-2">
-                      <Text className="text-neutral-500 text-[10px] font-bold uppercase mb-1">
-                        {f.header}
-                      </Text>
-                      <TextInput
-                        value={currentDraft[f.key]}
-                        onChangeText={(v) => handleDraftChange(currentSet.id, f.key, v)}
-                        onEndEditing={() => handleBlur(currentGroup, currentSet)}
-                        placeholder={f.placeholder}
-                        placeholderTextColor="#525252"
-                        keyboardType="numeric"
-                        className="bg-ink-950 text-white text-xl font-black text-center py-3 rounded-2xl border border-ink-800"
-                        style={{ width: 96 }}
-                      />
+                  <Animated.View
+                    key={currentStepId}
+                    entering={cardEnterAnimation(navDirection)}
+                    exiting={cardExitAnimation()}
+                    style={styles.cardContent}
+                  >
+                    <View className="w-24 h-24 rounded-2xl bg-ink-800 items-center justify-center mb-3 overflow-hidden">
+                      {exerciseImageFor(currentExerciseId!) ? (
+                        <Image
+                          source={{ uri: exerciseImageFor(currentExerciseId!) }}
+                          style={{ width: 96, height: 96 }}
+                          contentFit="cover"
+                        />
+                      ) : (
+                        <SymbolView
+                          name="figure.strengthtraining.traditional"
+                          tintColor="#27C8F5"
+                          size={40}
+                        />
+                      )}
                     </View>
-                  ))}
-                </View>
+
+                    <Text
+                      className="text-white font-black text-lg text-center"
+                      numberOfLines={2}
+                    >
+                      {exerciseNameFor(currentExerciseId!)}
+                    </Text>
+                    <Text className="text-brand-500 font-bold text-xs mt-1 uppercase tracking-wide">
+                      Serie {positionInExercise} de {totalInExercise}
+                    </Text>
+                    {currentSet.set_type !== "normal" && (
+                      <View
+                        style={[
+                          styles.setTypeBadge,
+                          { borderColor: SET_TYPE_COLORS[currentSet.set_type] },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.setTypeBadgeText,
+                            { color: SET_TYPE_COLORS[currentSet.set_type] },
+                          ]}
+                        >
+                          {SET_TYPE_LABELS[currentSet.set_type]}
+                        </Text>
+                      </View>
+                    )}
+                    <Text className="text-neutral-500 text-[11px] mt-1">
+                      Anterior: {formatPreviousSet(currentPrevious, currentTrackingType)}
+                    </Text>
+
+                    <View className="flex-row items-center mt-4 justify-center">
+                      {TRACKING_FIELDS[currentTrackingType].map((f) => (
+                        <View key={f.key} className="items-center mx-2">
+                          <Text className="text-neutral-500 text-[10px] font-bold uppercase mb-1">
+                            {f.header}
+                          </Text>
+                          <TextInput
+                            value={currentDraft[f.key]}
+                            onChangeText={(v) => handleDraftChange(currentSet.id, f.key, v)}
+                            onEndEditing={() => handleBlur(currentGroup, currentSet)}
+                            onSubmitEditing={() => Keyboard.dismiss()}
+                            returnKeyType="done"
+                            inputAccessoryViewID={
+                              Platform.OS === "ios" ? SET_INPUT_ACCESSORY_ID : undefined
+                            }
+                            placeholder={f.placeholder}
+                            placeholderTextColor="#525252"
+                            keyboardType="numeric"
+                            className="bg-ink-950 text-white text-xl font-black text-center py-3 rounded-2xl border border-ink-800"
+                            style={{ width: 96 }}
+                          />
+                        </View>
+                      ))}
+                    </View>
+                  </Animated.View>
+                </Animated.View>
 
                 <View className="flex-row items-center mt-4">
-                  <TouchableOpacity
-                    onPress={() => handleStartRest(currentGroup)}
-                    className="flex-row items-center bg-ink-800 px-3 py-2 rounded-xl mr-2"
-                  >
-                    <SymbolView name="timer" tintColor="#a3a3a3" size={13} />
-                    <Text className="text-neutral-300 text-[11px] font-bold ml-1.5">
-                      Descanso
-                    </Text>
-                  </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => handleAddSet(currentGroup)}
                     className="flex-row items-center bg-ink-800 px-3 py-2 rounded-xl mr-2"
@@ -629,32 +886,99 @@ export default function ActiveWorkoutScreen() {
                       Serie
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => handleDeleteSet(currentGroup, currentSet)}
-                    className="bg-ink-800 p-2 rounded-xl"
-                  >
-                    <SymbolView name="trash" tintColor="#ef4444" size={13} />
-                  </TouchableOpacity>
+                  {/* Solo se puede borrar una serie que el alumno agregó en
+                      caliente — las que vienen de la plantilla del coach no
+                      tienen esta opción. */}
+                  {currentSet.is_extra && (
+                    <TouchableOpacity
+                      onPress={() => handleDeleteSet(currentGroup, currentSet)}
+                      className="bg-ink-800 p-2 rounded-xl"
+                    >
+                      <SymbolView name="trash" tintColor="#ef4444" size={13} />
+                    </TouchableOpacity>
+                  )}
                 </View>
 
                 <TouchableOpacity
                   onPress={() => handleToggleComplete(currentGroup, currentSet)}
-                  className={`w-16 h-16 rounded-full mt-4 items-center justify-center border-4 ${
-                    currentSet.is_completed
-                      ? "bg-brand-500 border-brand-500"
-                      : "bg-transparent border-ink-700"
-                  }`}
+                  activeOpacity={0.85}
                 >
-                  <SymbolView
-                    name="checkmark"
-                    tintColor={currentSet.is_completed ? "#000000" : "#404040"}
-                    size={26}
-                  />
+                  <Animated.View
+                    style={[styles.completionCircle, completionButtonAnimatedStyle]}
+                  >
+                    <SymbolView
+                      name="checkmark"
+                      tintColor={currentSet.is_completed ? "#000000" : "#404040"}
+                      size={26}
+                    />
+                  </Animated.View>
                 </TouchableOpacity>
+
+                {/* Historial visual: cada serie completada de este ejercicio se
+                    agrega aquí en el momento en que se marca, con su propia
+                    animación de entrada — no se muestran huecos de series sin hacer. */}
+                {completedSetsForExercise.length > 0 && (() => {
+                  const shouldFillWidth =
+                    completedSetsForExercise.length <= HISTORY_STRIP_FILL_MAX_ITEMS;
+                  const items = completedSetsForExercise.map((s, idx) => {
+                    const value = formatPreviousSet(s, currentTrackingType);
+                    return (
+                      <Animated.View
+                        key={s.id}
+                        entering={historyChipEnterAnimation}
+                        layout={LinearTransition.duration(200)}
+                        style={[
+                          styles.historyStripItem,
+                          shouldFillWidth
+                            ? styles.historyStripItemFill
+                            : styles.historyStripItemScroll,
+                          idx < completedSetsForExercise.length - 1 &&
+                            styles.historyStripDivider,
+                          s.id === currentSet.id && styles.historyStripItemActive,
+                        ]}
+                      >
+                        <View style={styles.historyStripLabelRow}>
+                          {s.set_type !== "normal" && (
+                            <View
+                              style={[
+                                styles.historyStripDot,
+                                { backgroundColor: SET_TYPE_COLORS[s.set_type] },
+                              ]}
+                            />
+                          )}
+                          <Text style={styles.historyStripLabel}>S{s.set_number}</Text>
+                        </View>
+                        <Text style={styles.historyStripValue}>
+                          {value === "-" ? "–" : value}
+                        </Text>
+                      </Animated.View>
+                    );
+                  });
+
+                  return (
+                    <View className="w-full mt-5 pt-4 border-t border-ink-800">
+                      <Text className="text-neutral-500 text-[10px] font-bold uppercase mb-2">
+                        Historial
+                      </Text>
+                      <View style={styles.historyStrip}>
+                        {shouldFillWidth ? (
+                          <View style={styles.historyStripRow}>{items}</View>
+                        ) : (
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            {items}
+                          </ScrollView>
+                        )}
+                      </View>
+                    </View>
+                  );
+                })()}
+              </ScrollView>
               </View>
 
-              {/* Flechas de navegación */}
-              <View className="flex-row justify-between items-center py-3 px-2">
+              {/* Retroceder para corregir una serie anterior, o volver a
+                  avanzar hasta donde ibas (nunca más allá de la primera
+                  serie sin completar) */}
+              <View className="flex-row items-center py-3 px-2">
                 <TouchableOpacity onPress={handlePrev} disabled={currentStepIndex <= 0}>
                   <SymbolView
                     name="chevron.left.circle.fill"
@@ -662,16 +986,16 @@ export default function ActiveWorkoutScreen() {
                     size={30}
                   />
                 </TouchableOpacity>
-                <Text className="text-neutral-500 text-xs font-bold">
+                <Text className="text-neutral-500 text-xs font-bold mx-3">
                   {currentStepIndex + 1} / {steps.length}
                 </Text>
                 <TouchableOpacity
                   onPress={handleNext}
-                  disabled={currentStepIndex >= steps.length - 1}
+                  disabled={currentStepIndex >= maxNavigableIndex}
                 >
                   <SymbolView
                     name="chevron.right.circle.fill"
-                    tintColor={currentStepIndex >= steps.length - 1 ? "#262626" : "#a3a3a3"}
+                    tintColor={currentStepIndex >= maxNavigableIndex ? "#262626" : "#a3a3a3"}
                     size={30}
                   />
                 </TouchableOpacity>
@@ -679,27 +1003,90 @@ export default function ActiveWorkoutScreen() {
             </View>
           )}
 
-          {/* Pie fijo */}
-          <View className="px-5 pb-3">
-            <TouchableOpacity
-              onPress={handleFinish}
-              activeOpacity={0.85}
-              className="bg-brand-500 py-3.5 rounded-2xl flex-row justify-center items-center shadow-lg shadow-brand-500/20 mb-1"
-            >
-              <SymbolView name="checkmark.circle.fill" tintColor="#000000" size={16} />
-              <Text className="text-ink-950 font-black text-xs uppercase tracking-wider ml-2">
-                Terminar Entrenamiento
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={handleDiscard} className="py-2 items-center">
-              <Text className="text-red-500 font-bold text-[11px] uppercase tracking-wider">
-                Descartar Entrenamiento
-              </Text>
-            </TouchableOpacity>
-          </View>
+          {/* Pie fijo — se esconde con el teclado abierto para no robarle
+              espacio a la tarjeta de la serie actual. Descartar vive como
+              ícono en la cabecera (acción destructiva, no debe competir
+              visualmente con Terminar). */}
+          {!isKeyboardVisible && (
+            <View className="px-5 pb-3">
+              <TouchableOpacity
+                onPress={handleFinish}
+                activeOpacity={0.85}
+                className="bg-brand-500 py-3.5 rounded-2xl flex-row justify-center items-center shadow-lg shadow-brand-500/20"
+              >
+                <SymbolView name="checkmark.circle.fill" tintColor="#000000" size={16} />
+                <Text className="text-ink-950 font-black text-xs uppercase tracking-wider ml-2">
+                  Terminar Entrenamiento
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {/* MODAL: descanso a pantalla completa — se puede esperar o saltar */}
+      <Modal
+        visible={restEndsAt !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setRestEndsAt(null);
+          setRestContext(null);
+        }}
+      >
+        <View className="flex-1 bg-ink-950">
+          <SafeAreaView className="flex-1" edges={["top", "left", "right", "bottom"]}>
+            <View className="flex-1 items-center justify-between px-8 py-8">
+              <Text className="text-neutral-500 text-xs font-black uppercase tracking-[3px] mt-6">
+                Descanso
+              </Text>
+
+              <View className="items-center">
+                <View style={styles.restClockRing}>
+                  <Text className="text-white font-black" style={styles.restClockText}>
+                    {formatMMSS(restRemainingSeconds)}
+                  </Text>
+                </View>
+                {restTargetStep && restContext ? (
+                  <Text className="text-neutral-400 text-sm font-semibold mt-6 text-center">
+                    {restTargetStep.group.sessionExercise.exercise_id ===
+                    restContext.originExerciseId
+                      ? `Siguiente: Serie ${restTargetStep.set.set_number} de ${exerciseNameFor(restContext.originExerciseId)}`
+                      : `Sigue: ${exerciseNameFor(restTargetStep.group.sessionExercise.exercise_id)}`}
+                  </Text>
+                ) : (
+                  <Text className="text-neutral-400 text-sm font-semibold mt-6 text-center">
+                    Última serie del entrenamiento
+                  </Text>
+                )}
+              </View>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setRestEndsAt(null);
+                  setRestContext(null);
+                }}
+                activeOpacity={0.85}
+                className="bg-ink-800 border border-ink-700 py-4 rounded-2xl items-center w-full"
+              >
+                <Text className="text-white font-black text-xs uppercase tracking-wider">
+                  Saltar Descanso
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </SafeAreaView>
+        </View>
+      </Modal>
+
+      {Platform.OS === "ios" && (
+        <InputAccessoryView nativeID={SET_INPUT_ACCESSORY_ID}>
+          <View style={styles.keyboardAccessory}>
+            <TouchableOpacity onPress={() => Keyboard.dismiss()} hitSlop={10}>
+              <Text style={styles.keyboardAccessoryText}>Listo</Text>
+            </TouchableOpacity>
+          </View>
+        </InputAccessoryView>
+      )}
 
       {/* MODAL: override de descanso a nivel sesión */}
       <Modal
@@ -757,3 +1144,116 @@ export default function ActiveWorkoutScreen() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  restClockRing: {
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    borderWidth: 6,
+    borderColor: "rgba(39, 200, 245, 0.25)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  restClockText: {
+    fontSize: 56,
+    fontVariant: ["tabular-nums"],
+  },
+  cardScrollContent: {
+    flexGrow: 1,
+    alignItems: "center",
+    paddingHorizontal: 24,
+    paddingVertical: 20,
+  },
+  cardContent: {
+    width: "100%",
+    alignItems: "center",
+  },
+  completionCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 4,
+    marginTop: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  historyStrip: {
+    backgroundColor: "#141414",
+    borderRadius: 14,
+    overflow: "hidden",
+  },
+  historyStripRow: {
+    flexDirection: "row",
+    width: "100%",
+  },
+  historyStripItem: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  historyStripItemScroll: {
+    minWidth: 64,
+  },
+  historyStripItemFill: {
+    flex: 1,
+  },
+  historyStripDivider: {
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: "#262626",
+  },
+  historyStripItemActive: {
+    backgroundColor: "rgba(39, 200, 245, 0.10)",
+  },
+  historyStripLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 3,
+  },
+  historyStripDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    marginRight: 4,
+  },
+  historyStripLabel: {
+    color: "#737373",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  historyStripValue: {
+    color: "#ffffff",
+    fontSize: 13,
+    fontWeight: "800",
+    fontVariant: ["tabular-nums"],
+  },
+  setTypeBadge: {
+    marginTop: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  setTypeBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  keyboardAccessory: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    backgroundColor: "#141414",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#262626",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  keyboardAccessoryText: {
+    color: "#27C8F5",
+    fontSize: 15,
+    fontWeight: "800",
+  },
+});

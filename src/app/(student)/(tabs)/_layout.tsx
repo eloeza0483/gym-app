@@ -24,14 +24,6 @@ export default function StudentLayout() {
         />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="active-workout">
-        <NativeTabs.Trigger.Label>Entrenar</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "dumbbell", selected: "dumbbell.fill" }}
-          md="fitness_center"
-        />
-      </NativeTabs.Trigger>
-
       <NativeTabs.Trigger name="progress">
         <NativeTabs.Trigger.Label>Progreso</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon

@@ -149,6 +149,7 @@ export interface SessionSet {
   assist_weight?: number; // "bodyweight_assisted": negativo = asistido, positivo = lastrado
   actual_rpe?: number; // El RPE que sintió
   is_completed: boolean; // Check de serie realizada
+  is_extra?: boolean; // true si el alumno la agregó en caliente (no viene de la plantilla del coach) — solo estas se pueden borrar
   created_at: string;
 }
 

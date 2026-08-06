@@ -227,6 +227,7 @@ export function addSessionSet(sessionExerciseId: string): SessionSet {
     set_number: nextSetNumber,
     set_type: "normal",
     is_completed: false,
+    is_extra: true,
     created_at: new Date().toISOString(),
   };
 
@@ -260,6 +261,7 @@ export function addExerciseToSession(
     set_number: 1,
     set_type: "normal",
     is_completed: false,
+    is_extra: true,
     created_at: new Date().toISOString(),
   };
   localStore.set("session_sets", [...allSets, initialSet]);
