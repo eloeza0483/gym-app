@@ -1,37 +1,33 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
   TextInput,
-  ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Modal,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { localStore } from "@/database/localStore";
-import { EXERCISES_CATALOG } from "@/constants/exercises";
-import {
-  Exercise,
-  RoutineTemplate,
-  TemplateExercise,
-  SetType,
-} from "@/interfaces/workout";
+import { RoutineTemplate, TemplateExercise, SetType } from "@/interfaces/workout";
 import * as templateBuilder from "@/utils/templateBuilder";
 import { colors } from "@/theme/tokens";
 import {
   Button,
   Card,
-  Chip,
   EmptyState,
   PressableScale,
   ReorderControls,
   Screen,
   ScreenHeader,
   ScreenScrollView,
-  SearchBar,
 } from "@/components/ui";
+
+// Borrador compartido con la ruta `templates/exercise-picker` (sheet). Se
+// escribe aquí antes de navegar al sheet y se relee al recuperar el foco —
+// ver HISTORY.md § Módulo de Plantillas (Paso 16) para el porqué de este
+// canal en vez de un callback, que expo-router no ofrece entre rutas.
+const DRAFT_KEY = "template_draft_exercises";
 
 export default function CreateTemplateScreen() {
   const router = useRouter();
@@ -39,40 +35,32 @@ export default function CreateTemplateScreen() {
   // Estados del formulario principal
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [selectedExercises, setSelectedExercises] = useState<TemplateExercise[]>([]);
 
-  // Estados del Modal de Búsqueda de Ejercicios
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  // Lazy initializer: limpia el borrador exactamente una vez al montar, antes
+  // de que el `useFocusEffect` de abajo pueda leerlo — evita depender del
+  // orden entre `useEffect` y `useFocusEffect` para no arrastrar restos de
+  // una sesión de "Nueva Plantilla" abandonada anteriormente.
+  const [selectedExercises, setSelectedExercises] = useState<TemplateExercise[]>(() => {
+    localStore.set(DRAFT_KEY, []);
+    return [];
+  });
 
-  // Categorías de filtro. Mismo array que `exercises/library.tsx` del Alumno —
-  // duplicado a propósito, es una lista chica y estable, no vale la pena una
-  // constante compartida entre Coach y Alumno.
-  const categories = [
-    { label: "Todos", value: "all" },
-    { label: "Pecho", value: "chest" },
-    { label: "Espalda", value: "back" },
-    { label: "Piernas", value: "legs" },
-    { label: "Hombros", value: "shoulders" },
-    { label: "Brazos", value: "arms" },
-  ];
+  // Recoge lo agregado en el sheet al volver — tanto por "Listo" como por
+  // arrastrar el sheet hacia abajo (ambos disparan el mismo evento de foco).
+  useFocusEffect(
+    useCallback(() => {
+      const draft = localStore.getObject<TemplateExercise[]>(DRAFT_KEY);
+      if (draft) setSelectedExercises(draft);
+    }, [])
+  );
 
-  // Filtrado de catálogo en el Modal
-  const filteredCatalog = useMemo(() => {
-    return EXERCISES_CATALOG.filter((ex) => {
-      const matchesSearch = ex.name.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesCategory = selectedCategory === "all" || ex.body_part === selectedCategory;
-      return matchesSearch && matchesCategory;
-    });
-  }, [searchQuery, selectedCategory]);
+  const handleOpenExercisePicker = () => {
+    localStore.set(DRAFT_KEY, selectedExercises);
+    router.push("/(coach)/templates/exercise-picker");
+  };
 
   // Handlers de edición — delegan a la lógica pura en `src/utils/templateBuilder.ts`
   // (probada por unit tests, ver `templateBuilder.test.ts`).
-  const handleAddExerciseFromModal = (exercise: Exercise) => {
-    setSelectedExercises((prev) => templateBuilder.addExerciseFromCatalog(prev, exercise));
-  };
-
   const handleRemoveExercise = (index: number) => {
     setSelectedExercises((prev) => templateBuilder.removeExercise(prev, index));
   };
@@ -367,112 +355,15 @@ export default function CreateTemplateScreen() {
             ))
           )}
 
-          {/* Botón Principal para abrir Modal de Ejercicios */}
+          {/* Botón Principal para abrir el sheet de Ejercicios */}
           <Button
             label="Agregar Ejercicios"
             icon="plus.circle.fill"
-            onPress={() => setIsModalVisible(true)}
+            onPress={handleOpenExercisePicker}
             className="mt-2"
           />
         </ScreenScrollView>
       </KeyboardAvoidingView>
-
-      {/* MODAL DESPLEGABLE: Buscador de Ejercicios */}
-      <Modal
-        visible={isModalVisible}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setIsModalVisible(false)}
-      >
-        <Screen>
-          {/* Header del Modal */}
-          <View className="flex-row justify-between items-center px-6 py-4 border-b border-ink-900">
-            <Text className="text-lg font-black text-white">Catálogo de Ejercicios</Text>
-            <PressableScale
-              onPress={() => setIsModalVisible(false)}
-              haptic="light"
-              accessibilityRole="button"
-              className="bg-ink-800 px-4 py-1.5 rounded-full"
-            >
-              <Text className="text-brand-400 font-bold text-xs">Listo</Text>
-            </PressableScale>
-          </View>
-
-          <SearchBar
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Buscar por nombre (ej: Press de Banca)..."
-            className="mx-6 mt-4 mb-2"
-          />
-
-          {/* Chips de Categorías */}
-          <View className="py-2">
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 24, gap: 8 }}
-            >
-              {categories.map((cat) => (
-                <Chip
-                  key={cat.value}
-                  label={cat.label}
-                  selected={selectedCategory === cat.value}
-                  onPress={() => setSelectedCategory(cat.value)}
-                />
-              ))}
-            </ScrollView>
-          </View>
-
-          {/* Lista de Resultados del Catálogo */}
-          <ScreenScrollView
-            withinTabs={false}
-            contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12 }}
-          >
-            {filteredCatalog.map((ex) => {
-              // El fondo/borde "ya agregado" que tenía la versión anterior
-              // (bg-ink-900/40, border-ink-800/60) pisaría las clases propias
-              // de `Card` sobre la misma propiedad — el orden de NativeWind en
-              // ese caso no es controlable (ver PressableScale). El check vs.
-              // "+" del ícono ya comunica el estado; se dejó de duplicarlo en
-              // el fondo de la tarjeta.
-              const isAlreadyAdded = selectedExercises.some(
-                (item) => item.exercise_id === ex.id
-              );
-              return (
-                <Card
-                  key={ex.id}
-                  padding="sm"
-                  onPress={() => handleAddExerciseFromModal(ex)}
-                  className="mb-3 flex-row justify-between items-center"
-                >
-                  <View className="flex-1 pr-4">
-                    <Text className="text-white font-bold text-sm mb-1">{ex.name}</Text>
-                    <View className="flex-row items-center gap-2">
-                      <Text className="text-[10px] text-brand-400 font-bold uppercase">
-                        {ex.body_part}
-                      </Text>
-                      <Text className="text-[10px] text-neutral-500 font-normal">•</Text>
-                      <Text className="text-[10px] text-neutral-400 font-normal">{ex.equipment}</Text>
-                    </View>
-                  </View>
-
-                  <View
-                    className={`w-8 h-8 rounded-full justify-center items-center ${
-                      isAlreadyAdded ? "bg-brand-500/20" : "bg-brand-500"
-                    }`}
-                  >
-                    <SymbolView
-                      name={isAlreadyAdded ? "checkmark" : "plus"}
-                      tintColor={isAlreadyAdded ? colors.brand : colors.onBrand}
-                      size={16}
-                    />
-                  </View>
-                </Card>
-              );
-            })}
-          </ScreenScrollView>
-        </Screen>
-      </Modal>
     </Screen>
   );
 }
