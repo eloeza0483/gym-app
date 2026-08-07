@@ -80,6 +80,8 @@ Plan detallado de los pasos 15-19: `~/.claude/plans/vectorized-stargazing-kernig
 
 Auto-Progression real (hoy el switch solo guarda la preferencia), y todo el backend (API REST + Postgres + motor de sync). Ver la bóveda: `Tareas/Proyectos/gym-app/00 - Resumen gym-app.md` § "Funcionalidades planeadas".
 
+**Descubribilidad del swipe (feedback de Ernesto, 2026-08-07):** las filas con `SwipeableRow` (plantillas, alumnos, cola de rutinas) no tienen ninguna pista visual de que se pueden deslizar — sin chevron, sin borde asomado, nada. Ernesto probó la app tras el cierre del Paso 16 y no encontró la acción hasta que se le explicó. Antes de dar el patrón por bueno en más pantallas, considerar algún indicio visual (ej. un borde/sombra sutil a la derecha de la tarjeta, o un peek de 4-6px del color del `tone`).
+
 ---
 
 ## ⚠️ Notas de entorno vigentes
