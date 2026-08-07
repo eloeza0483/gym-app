@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { forwardRef, type ReactNode } from "react";
 import { Pressable, type PressableProps, type View } from "react-native";
 import Animated, {
   Easing,
@@ -6,24 +6,22 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { cssInterop } from "nativewind";
 import { haptics, type HapticFeedback } from "@/utils/haptics";
-
-/**
- * `Animated.createAnimatedComponent` devuelve un componente que NativeWind no
- * conoce, así que hay que registrarlo a mano: sin este `cssInterop`, el
- * `className` llegaría como string crudo y no se aplicaría ningún estilo.
- */
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-cssInterop(AnimatedPressable, { className: "style" });
 
 /** Escala destino al presionar. Bajarla más se siente "gomoso" en tarjetas grandes. */
 const DEFAULT_ACTIVE_SCALE = 0.96;
 const PRESS_IN_DURATION = 90;
 const PRESS_OUT_DURATION = 160;
 
-export interface PressableScaleProps extends Omit<PressableProps, "style"> {
+export interface PressableScaleProps
+  extends Omit<PressableProps, "style" | "children"> {
   className?: string;
+  /**
+   * `PressableProps` acepta también una función `(state) => ReactNode`; acá no,
+   * porque los hijos se montan dentro de la vista animada. El estado de presión
+   * ya se comunica con la escala.
+   */
+  children?: ReactNode;
   /**
    * Escala al presionar. `1` desactiva la animación — útil en filas de lista
    * muy anchas, donde encoger el bloque entero se ve mal.
@@ -45,6 +43,20 @@ export interface PressableScaleProps extends Omit<PressableProps, "style"> {
  * en todas las pantallas. La diferencia no es cosmética: el "juice" que hoy
  * solo tiene `workout/active.tsx` se aplica desde acá a toda la app.
  *
+ * ⚠️ **La estructura `Pressable` fuera / `Animated.View` dentro es obligatoria,
+ * no una preferencia.** La versión anterior usaba
+ * `Animated.createAnimatedComponent(Pressable)` registrado con `cssInterop`, y
+ * NativeWind descartaba el `className` **en silencio**: los botones y tarjetas
+ * salían sin fondo, sin borde y sin `flex-row`. NativeWind 4.2.6 es anterior a
+ * Reanimated 4.5 y no reconoce los componentes que salen de su
+ * `createAnimatedComponent`. `Animated.View`, en cambio, sí está soportado.
+ * Si alguien "simplifica" esto a un solo componente animado, se rompe otra vez
+ * y sin ningún error en consola.
+ *
+ * Consecuencia de la estructura: el `className` va en la vista interna, así
+ * que `flex-1` **no** funciona acá — usa `self-stretch` (que es lo que hace
+ * `Button` con `fullWidth`) o envuelve el componente.
+ *
  * Nota sobre `className`: NativeWind resuelve conflictos por orden en la hoja
  * de estilos, no por orden en el atributo. Si le pasas `p-8` a un primitivo
  * cuya base es `p-4`, cuál gana depende de Tailwind, no de vos. Usa
@@ -60,6 +72,7 @@ export const PressableScale = forwardRef<View, PressableScaleProps>(
       disabled,
       onPressIn,
       onPressOut,
+      children,
       ...rest
     },
     ref
@@ -71,11 +84,9 @@ export const PressableScale = forwardRef<View, PressableScaleProps>(
     }));
 
     return (
-      <AnimatedPressable
+      <Pressable
         ref={ref}
-        className={className}
         disabled={disabled}
-        style={animatedStyle}
         onPressIn={(event) => {
           if (!disabled) {
             scale.value = withTiming(activeScale, {
@@ -94,7 +105,11 @@ export const PressableScale = forwardRef<View, PressableScaleProps>(
           onPressOut?.(event);
         }}
         {...rest}
-      />
+      >
+        <Animated.View className={className} style={animatedStyle}>
+          {children}
+        </Animated.View>
+      </Pressable>
     );
   }
 );

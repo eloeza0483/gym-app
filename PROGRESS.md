@@ -14,7 +14,7 @@ Expo SDK 57 (React Native 0.86) + NativeWind v4 + MMKV. **Sin backend: todo loca
 
 **Student** — Home con la siguiente rutina de la cola, Workout Mode completo (registro serie por serie, descanso, animaciones, haptics), biblioteca de ejercicios de solo lectura, navegación nativa de 3 pestañas (Inicio/Progreso/Perfil), Perfil editable. **Progreso es un stub.**
 
-**Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 11 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). Las pantallas **todavía no los usan**: eso es el Paso 15.
+**Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 11 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). Paso 15 en curso: 1 de 15 pantallas migradas.
 
 **Tests** — 33 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
 
@@ -32,13 +32,17 @@ Lo motivó este diagnóstico: el repo **no tenía ni un solo componente de UI re
 - **14.4 Primitivos** — 11 componentes en `src/components/ui/`, con barril en `index.ts`. `safeHaptic` extraído a `src/utils/haptics.ts` junto a atajos por intención (`haptics.selection/medium/success…`).
 - **14.5 Arreglos** — `gap-*` en vez de `space-x/y-*` (que no funcionan), `GestureHandlerRootView` en la raíz, `TAB_BAR_CLEARANCE` compartido, tab bar dark-only.
 
-### 🎯 Paso 15 — migrar las 15 pantallas a los primitivos (siguiente)
+### 🎯 Paso 15 — migrar las 15 pantallas a los primitivos (en curso)
 
-*Es el paso donde el cambio visual se vuelve evidente.* Los primitivos existen pero **ninguna pantalla los usa todavía**, así que hoy no se renderizan en ningún lado.
+*Es el paso donde el cambio visual se vuelve evidente.*
 
-**Empezar por `(student)/exercises/library.tsx`** — es la pantalla más chica que toca 5 primitivos a la vez (`Screen`, `ScreenHeader` variante `stacked`, `SearchBar`, `Card`, `EmptyState`) y de paso arregla el vacío que le falta (búsqueda sin resultados = pantalla en blanco). Sirve como verificación en simulador de que el sistema renderiza bien antes de tocar las otras 14. Ojo con `PressableScale`: su `cssInterop` sobre el `AnimatedPressable` es lo único del paso 14 que ningún test cubre — si el `className` de un `Button` no pinta nada, la causa está ahí.
+**Hecho — `(student)/exercises/library.tsx`** (1 de 15). Migrada a `Screen`, `ScreenHeader` (`stacked`), `SearchBar`, `Card`, `EmptyState` y `PressableScale`, más el empty state que le faltaba (búsqueda sin resultados dejaba la pantalla en blanco). Verificada en simulador.
 
-Orden sugerido después: resto del alumno → coach → `index.tsx` de arranque. `workout/active.tsx` (1200+ líneas) se migra **al final y parcialmente** — solo header, botones y tarjetas; su lógica de animación es la referencia del sistema, no algo a reescribir.
+Esa primera migración **destapó un bug de fondo en `PressableScale`**: NativeWind descartaba su `className` en silencio y todo lo tocable salía sin fondo ni borde. Está arreglado y documentado en `HISTORY.md` → *Primitivos de UI*; léelo antes de tocar ese archivo.
+
+**Pendientes (14):** resto del alumno (`home`, `profile`, `exercises/[id]`) → coach (`students`, `templates/index`, `templates/create`, `programs/assign`) → `index.tsx` de arranque. `workout/active.tsx` (1200+ líneas) se migra **al final y parcialmente** — solo header, botones y tarjetas; su lógica de animación es la referencia del sistema, no algo a reescribir.
+
+Candidato a primitivo nuevo detectado en el camino: los **chips de categoría** están duplicados palabra por palabra entre `library.tsx` y `templates/create.tsx`. Extraer un `Chip` al migrar `create.tsx` (el array `categories` sí se queda duplicado a propósito, ver el comentario en el código).
 
 ### Después del 15
 - **Paso 16** — patrones móviles: bottom sheets (vía `formSheet` de expo-router, sin dependencia nueva), swipe en listas (`ReanimatedSwipeable`, ya instalado), skeletons y pull-to-refresh.
