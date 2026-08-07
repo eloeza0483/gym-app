@@ -1,31 +1,25 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
   TextInput,
   KeyboardAvoidingView,
   Platform,
-  Modal,
 } from "react-native";
 import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { localStore } from "@/database/localStore";
-import {
-  RoutineTemplate,
-  StudentProgram,
-  ProgramDay,
-} from "@/interfaces/workout";
+import { StudentProgram, ProgramDay } from "@/interfaces/workout";
 import { colors } from "@/theme/tokens";
 import {
   Button,
   Card,
   EmptyState,
-  PressableScale,
   ReorderControls,
   Screen,
   ScreenHeader,
   ScreenScrollView,
-  SearchBar,
+  SwipeableRow,
 } from "@/components/ui";
 
 // Cada entrada de la cola que el coach está armando. Se mantiene el nombre y el
@@ -38,6 +32,11 @@ interface QueueItem {
   exercise_count: number;
 }
 
+// Borrador compartido con la ruta `programs/template-picker` (sheet). Mismo
+// canal MMKV que `template_draft_exercises` en `templates/create.tsx` — ver
+// HISTORY.md § Asignación de Programa (Paso 16).
+const DRAFT_KEY = "program_draft_queue";
+
 export default function AssignProgramScreen() {
   const router = useRouter();
   const { studentId, studentName } = useLocalSearchParams<{
@@ -46,39 +45,26 @@ export default function AssignProgramScreen() {
   }>();
 
   const [programName, setProgramName] = useState("");
-  const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [templates, setTemplates] = useState<RoutineTemplate[]>([]);
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
 
-  // Recarga las plantillas al ganar foco: el coach puede venir de crear una nueva.
+  // Lazy initializer: limpia el borrador exactamente una vez al montar (ver
+  // el mismo razonamiento en `templates/create.tsx`).
+  const [queue, setQueue] = useState<QueueItem[]>(() => {
+    localStore.set(DRAFT_KEY, []);
+    return [];
+  });
+
+  // Recoge lo agregado en el sheet al volver — tanto por "Listo" como por
+  // arrastrar el sheet hacia abajo.
   useFocusEffect(
     useCallback(() => {
-      const stored = localStore.getObject<RoutineTemplate[]>("routine_templates");
-      setTemplates(stored || []);
+      const draft = localStore.getObject<QueueItem[]>(DRAFT_KEY);
+      if (draft) setQueue(draft);
     }, [])
   );
 
-  const filteredTemplates = useMemo(() => {
-    if (!searchQuery.trim()) return templates;
-    return templates.filter((t) =>
-      t.name.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [templates, searchQuery]);
-
-  // 1. Agregar una plantilla al final de la cola.
-  // A diferencia del creador de plantillas, aquí SÍ se permite repetir: un programa
-  // real alterna las mismas rutinas (Push, Pull, Legs, Push, Pull, Legs...).
-  const handleAddTemplate = (template: RoutineTemplate) => {
-    setQueue((prev) => [
-      ...prev,
-      {
-        key: `day-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-        template_id: template.id,
-        template_name: template.name,
-        exercise_count: template.exercises?.length ?? 0,
-      },
-    ]);
+  const handleOpenTemplatePicker = () => {
+    localStore.set(DRAFT_KEY, queue);
+    router.push("/(coach)/programs/template-picker");
   };
 
   // 2. Quitar un día de la cola
@@ -212,128 +198,57 @@ export default function AssignProgramScreen() {
             />
           ) : (
             queue.map((item, index) => (
-              <Card key={item.key} padding="sm" className="mb-3 flex-row items-center">
-                {/* Posición en la cola */}
-                <View className="w-11 h-11 rounded-xl bg-brand-500/10 border border-brand-500/20 justify-center items-center mr-3">
-                  <Text className="text-[9px] font-bold text-brand-500/70 uppercase">Día</Text>
-                  <Text className="text-sm font-black text-brand-400 leading-tight">
-                    {index + 1}
-                  </Text>
-                </View>
+              <SwipeableRow
+                key={item.key}
+                actionLabel="Quitar"
+                actionIcon="trash.fill"
+                tone="danger"
+                onAction={() => handleRemoveDay(index)}
+              >
+                <Card padding="sm" className="mb-3 flex-row items-center">
+                  {/* Posición en la cola */}
+                  <View className="w-11 h-11 rounded-xl bg-brand-500/10 border border-brand-500/20 justify-center items-center mr-3">
+                    <Text className="text-[9px] font-bold text-brand-500/70 uppercase">Día</Text>
+                    <Text className="text-sm font-black text-brand-400 leading-tight">
+                      {index + 1}
+                    </Text>
+                  </View>
 
-                <View className="flex-1 pr-2">
-                  <Text className="text-white font-bold text-sm" numberOfLines={1}>
-                    {item.template_name}
-                  </Text>
-                  <Text className="text-neutral-500 text-[11px] mt-0.5 font-normal">
-                    {item.exercise_count}{" "}
-                    {item.exercise_count === 1 ? "ejercicio" : "ejercicios"}
-                  </Text>
-                </View>
+                  <View className="flex-1 pr-2">
+                    <Text className="text-white font-bold text-sm" numberOfLines={1}>
+                      {item.template_name}
+                    </Text>
+                    <Text className="text-neutral-500 text-[11px] mt-0.5 font-normal">
+                      {item.exercise_count}{" "}
+                      {item.exercise_count === 1 ? "ejercicio" : "ejercicios"}
+                    </Text>
+                  </View>
 
-                <ReorderControls
-                  canMoveUp={index !== 0}
-                  canMoveDown={index !== queue.length - 1}
-                  onMoveUp={() => handleMoveDay(index, "up")}
-                  onMoveDown={() => handleMoveDay(index, "down")}
-                  onRemove={() => handleRemoveDay(index)}
-                />
-              </Card>
+                  {/* `ReorderControls` se deja intacto — reordenar no tiene
+                      equivalente en swipe, y el trash de acá coexiste con el
+                      "Quitar" del swipe a propósito (mismo componente que usa
+                      `templates/create.tsx`, fuera del alcance del Paso 16). */}
+                  <ReorderControls
+                    canMoveUp={index !== 0}
+                    canMoveDown={index !== queue.length - 1}
+                    onMoveUp={() => handleMoveDay(index, "up")}
+                    onMoveDown={() => handleMoveDay(index, "down")}
+                    onRemove={() => handleRemoveDay(index)}
+                  />
+                </Card>
+              </SwipeableRow>
             ))
           )}
 
-          {/* Botón para abrir el selector de plantillas */}
+          {/* Botón para abrir el sheet de plantillas */}
           <Button
             label="Agregar Rutina"
             icon="plus.circle.fill"
-            onPress={() => setIsModalVisible(true)}
+            onPress={handleOpenTemplatePicker}
             className="mt-2"
           />
         </ScreenScrollView>
       </KeyboardAvoidingView>
-
-      {/* MODAL: Selector de plantillas existentes */}
-      <Modal
-        visible={isModalVisible}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setIsModalVisible(false)}
-      >
-        <Screen>
-          <View className="flex-row justify-between items-center px-6 py-4 border-b border-ink-900">
-            <Text className="text-lg font-black text-white">Mis Plantillas</Text>
-            <PressableScale
-              onPress={() => setIsModalVisible(false)}
-              haptic="light"
-              accessibilityRole="button"
-              className="bg-ink-800 px-4 py-1.5 rounded-full"
-            >
-              <Text className="text-brand-400 font-bold text-xs">Listo</Text>
-            </PressableScale>
-          </View>
-
-          <SearchBar
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Buscar plantilla..."
-            className="mx-6 mt-4 mb-2"
-          />
-
-          <ScreenScrollView
-            withinTabs={false}
-            contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12 }}
-          >
-            {templates.length === 0 ? (
-              <EmptyState
-                icon="doc.text"
-                title="Aún no tienes plantillas"
-                description="Crea una rutina en la pestaña Plantillas para poder asignarla."
-                className="mt-4"
-              />
-            ) : (
-              filteredTemplates.map((template) => {
-                const timesInQueue = queue.filter(
-                  (q) => q.template_id === template.id
-                ).length;
-                const exerciseCount = template.exercises?.length ?? 0;
-
-                return (
-                  <Card
-                    key={template.id}
-                    padding="sm"
-                    onPress={() => handleAddTemplate(template)}
-                    className="mb-3 flex-row justify-between items-center"
-                  >
-                    <View className="flex-1 pr-4">
-                      <Text className="text-white font-bold text-sm mb-1">
-                        {template.name}
-                      </Text>
-                      <View className="flex-row items-center">
-                        <Text className="text-[10px] text-brand-400 font-bold uppercase">
-                          {exerciseCount}{" "}
-                          {exerciseCount === 1 ? "ejercicio" : "ejercicios"}
-                        </Text>
-                        {timesInQueue > 0 ? (
-                          <>
-                            <Text className="text-[10px] text-neutral-500 mx-2 font-normal">•</Text>
-                            <Text className="text-[10px] text-neutral-400 font-normal">
-                              {timesInQueue}x en la cola
-                            </Text>
-                          </>
-                        ) : null}
-                      </View>
-                    </View>
-
-                    <View className="w-8 h-8 rounded-full justify-center items-center bg-brand-500">
-                      <SymbolView name="plus" tintColor={colors.onBrand} size={16} />
-                    </View>
-                  </Card>
-                );
-              })
-            )}
-          </ScreenScrollView>
-        </Screen>
-      </Modal>
     </Screen>
   );
 }

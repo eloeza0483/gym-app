@@ -19,6 +19,7 @@ import {
   PressableScale,
   Screen,
   ScreenScrollView,
+  SkeletonCard,
 } from "@/components/ui";
 
 interface NextRoutine {
@@ -33,6 +34,11 @@ export default function StudentHomeScreen() {
   const [nextRoutine, setNextRoutine] = useState<NextRoutine | null>(null);
   const [hasProgramWithoutDays, setHasProgramWithoutDays] = useState(false);
   const [studentFirstName, setStudentFirstName] = useState<string | undefined>();
+  // Cubre el único frame real en el que no se sabe todavía si hay rutina o no
+  // (antes de que el useFocusEffect de abajo corra) — sin esto se ve un
+  // parpadeo del EmptyState antes de la tarjeta real. No hay espera artificial:
+  // la lectura de MMKV sigue siendo síncrona.
+  const [isLoading, setIsLoading] = useState(true);
 
   // Recarga al ganar foco: el coach puede haber asignado/cambiado el programa
   // mientras el alumno tenía la app en background, o el alumno pudo haber
@@ -51,6 +57,7 @@ export default function StudentHomeScreen() {
       if (!activeProgram) {
         setNextRoutine(null);
         setHasProgramWithoutDays(false);
+        setIsLoading(false);
         return;
       }
 
@@ -63,6 +70,7 @@ export default function StudentHomeScreen() {
       if (days.length === 0) {
         setNextRoutine(null);
         setHasProgramWithoutDays(true);
+        setIsLoading(false);
         return;
       }
       setHasProgramWithoutDays(false);
@@ -82,6 +90,7 @@ export default function StudentHomeScreen() {
 
       if (!template) {
         setNextRoutine(null);
+        setIsLoading(false);
         return;
       }
 
@@ -91,6 +100,7 @@ export default function StudentHomeScreen() {
         totalDays: days.length,
         template,
       });
+      setIsLoading(false);
     }, [])
   );
 
@@ -131,7 +141,9 @@ export default function StudentHomeScreen() {
           </PressableScale>
         </View>
 
-        {nextRoutine ? (
+        {isLoading ? (
+          <SkeletonCard />
+        ) : nextRoutine ? (
           <Card padding="lg" radius="xl">
             <View className="flex-row justify-between items-center mb-4">
               <Text

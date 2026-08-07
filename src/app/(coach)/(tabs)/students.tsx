@@ -19,8 +19,10 @@ import {
   Screen,
   ScreenHeader,
   ScreenScrollView,
+  SkeletonCard,
+  SwipeableRow,
   type PillVariant,
-  type ButtonVariant,
+  type SwipeableRowTone,
   type SymbolName,
 } from "@/components/ui";
 
@@ -68,17 +70,18 @@ function getStatusPill(relation: StudentRelation): { variant: PillVariant; label
   return { variant: "warning", label: "Activo (Efectivo)" };
 }
 
-// Ídem para la acción de pausar/reactivar: mapea 1:1 a las variantes de `Button`.
+// Ídem para la acción de pausar/reactivar, revelada por swipe (Paso 16) en vez
+// de un botón fijo en la tarjeta — mapea 1:1 a los tonos de `SwipeableRow`.
 function getStatusAction(
   relation: StudentRelation
-): { label: string; icon: SymbolName; variant: ButtonVariant } {
+): { label: string; icon: SymbolName; tone: SwipeableRowTone } {
   if (relation.status === "paused") {
-    return { label: "Reactivar", icon: "play.fill", variant: "primary" };
+    return { label: "Reactivar", icon: "play.fill", tone: "brand" };
   }
   if (relation.payment_method === "digital") {
-    return { label: "Forzar Pausa", icon: "pause.fill", variant: "destructive" };
+    return { label: "Forzar Pausa", icon: "pause.fill", tone: "danger" };
   }
-  return { label: "Pausar", icon: "pause.fill", variant: "secondary" };
+  return { label: "Pausar", icon: "pause.fill", tone: "neutral" };
 }
 
 export default function CoachStudentsScreen() {
@@ -91,6 +94,7 @@ export default function CoachStudentsScreen() {
   >({});
   const [profile, setProfile] = useState<ProfessionalProfile | null>(null);
   const [copied, setCopied] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Recarga al ganar foco: el coach vuelve aquí después de asignar un programa.
   useFocusEffect(
@@ -130,6 +134,7 @@ export default function CoachStudentsScreen() {
         localStore.set("professional_profile", storedProfile);
       }
       setProfile(storedProfile);
+      setIsLoading(false);
     }, [])
   );
 
@@ -200,12 +205,16 @@ export default function CoachStudentsScreen() {
       )}
 
       <ScreenScrollView>
-        {STUDENTS_ROSTER.map((student) => {
+        {isLoading ? (
+          <SkeletonCard count={3} />
+        ) : (
+        STUDENTS_ROSTER.map((student) => {
           const program = programsByStudent[student.id];
           const relation = relationsByStudent[student.id];
+          const action = relation ? getStatusAction(relation) : null;
 
-          return (
-            <Card key={student.id} padding="md" className="mb-4">
+          const card = (
+            <Card padding="md" className="mb-4">
               <View className="flex-row items-center">
                 <View className="w-11 h-11 rounded-full bg-brand-500/10 border border-brand-500/20 justify-center items-center mr-3">
                   <SymbolView name="person.fill" tintColor={colors.brand} size={18} />
@@ -218,40 +227,32 @@ export default function CoachStudentsScreen() {
                 </View>
               </View>
 
-              {/* Estado de acceso, progresión automática y control de pausa */}
+              {/* Estado de acceso y progresión automática. El control de
+                  pausa/reactivación se movió a swipe (Paso 16) — ver el
+                  `SwipeableRow` que envuelve esta tarjeta. */}
               {relation && (
                 <View className="border-t border-ink-800/60 mt-4 pt-3">
                   {(() => {
                     const pill = getStatusPill(relation);
-                    const action = getStatusAction(relation);
                     return (
-                      <>
-                        <View className="flex-row items-center justify-between mb-3">
-                          <Pill variant={pill.variant} label={pill.label} />
-                          <View className="flex-row items-center">
-                            <Text className="text-neutral-500 text-[11px] mr-2 font-normal">
-                              Auto-Progresión
-                            </Text>
-                            <Switch
-                              value={relation.auto_progression}
-                              onValueChange={(val) =>
-                                handleToggleAutoProgression(student.id, val)
-                              }
-                              trackColor={{ false: ink[700], true: colors.brand }}
-                              thumbColor={white}
-                              ios_backgroundColor={ink[700]}
-                              style={{ transform: [{ scale: 0.8 }] }}
-                            />
-                          </View>
+                      <View className="flex-row items-center justify-between">
+                        <Pill variant={pill.variant} label={pill.label} />
+                        <View className="flex-row items-center">
+                          <Text className="text-neutral-500 text-[11px] mr-2 font-normal">
+                            Auto-Progresión
+                          </Text>
+                          <Switch
+                            value={relation.auto_progression}
+                            onValueChange={(val) =>
+                              handleToggleAutoProgression(student.id, val)
+                            }
+                            trackColor={{ false: ink[700], true: colors.brand }}
+                            thumbColor={white}
+                            ios_backgroundColor={ink[700]}
+                            style={{ transform: [{ scale: 0.8 }] }}
+                          />
                         </View>
-                        <Button
-                          label={action.label}
-                          icon={action.icon}
-                          variant={action.variant}
-                          size="sm"
-                          onPress={() => handleToggleStatus(student.id)}
-                        />
-                      </>
+                      </View>
                     );
                   })()}
                 </View>
@@ -296,7 +297,22 @@ export default function CoachStudentsScreen() {
               </View>
             </Card>
           );
-        })}
+
+          if (!action) return <View key={student.id}>{card}</View>;
+
+          return (
+            <SwipeableRow
+              key={student.id}
+              actionLabel={action.label}
+              actionIcon={action.icon}
+              tone={action.tone}
+              onAction={() => handleToggleStatus(student.id)}
+            >
+              {card}
+            </SwipeableRow>
+          );
+        })
+        )}
       </ScreenScrollView>
     </Screen>
   );
