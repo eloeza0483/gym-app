@@ -37,7 +37,13 @@
       ],
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Necesitamos acceso a tus fotos para que elijas tu foto de perfil."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

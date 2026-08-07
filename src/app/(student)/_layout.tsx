@@ -11,6 +11,10 @@ export default function StudentLayout() {
 
         {/* 2. El Modo Entrenamiento, que se apila encima de las pestañas */}
         <Stack.Screen name="workout/active" />
+
+        {/* 3. Biblioteca de ejercicios (buscador de solo lectura) */}
+        <Stack.Screen name="exercises/library" />
+        <Stack.Screen name="exercises/[id]" />
       </Stack>
 
       {/* Burbuja flotante para retomar un entrenamiento en curso, visible

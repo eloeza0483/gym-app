@@ -32,6 +32,7 @@ export interface StudentRelation {
   student_id: string;
   professional_id: string;
   status: "active" | "paused";
+  payment_method: "digital" | "cash"; // cómo paga mientras está activo; se preserva al pausar/reactivar
   auto_progression: boolean;
   created_at: string;
 }
