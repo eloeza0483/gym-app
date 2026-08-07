@@ -14,7 +14,7 @@ Expo SDK 57 (React Native 0.86) + NativeWind v4 + MMKV. **Sin backend: todo loca
 
 **Student** — Home con la siguiente rutina de la cola, Workout Mode completo (registro serie por serie, descanso, animaciones, haptics), biblioteca de ejercicios de solo lectura, navegación nativa de 3 pestañas (Inicio/Progreso/Perfil), Perfil editable. **Progreso es un stub.**
 
-**Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 11 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). Paso 15 en curso: 1 de 15 pantallas migradas.
+**Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 13 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). **Paso 15 cerrado (2026-08-07):** las 15 pantallas migradas a primitivos.
 
 **Tests** — 33 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
 
@@ -32,7 +32,7 @@ Lo motivó este diagnóstico: el repo **no tenía ni un solo componente de UI re
 - **14.4 Primitivos** — 11 componentes en `src/components/ui/`, con barril en `index.ts`. `safeHaptic` extraído a `src/utils/haptics.ts` junto a atajos por intención (`haptics.selection/medium/success…`).
 - **14.5 Arreglos** — `gap-*` en vez de `space-x/y-*` (que no funcionan), `GestureHandlerRootView` en la raíz, `TAB_BAR_CLEARANCE` compartido, tab bar dark-only.
 
-### 🎯 Paso 15 — migrar las 15 pantallas a los primitivos (en curso)
+### Paso 15 — migrar las 15 pantallas a los primitivos (cerrado 2026-08-07)
 
 *Es el paso donde el cambio visual se vuelve evidente.*
 
@@ -40,9 +40,27 @@ Lo motivó este diagnóstico: el repo **no tenía ni un solo componente de UI re
 
 Esa primera migración **destapó un bug de fondo en `PressableScale`**: NativeWind descartaba su `className` en silencio y todo lo tocable salía sin fondo ni borde. Está arreglado y documentado en `HISTORY.md` → *Primitivos de UI*; léelo antes de tocar ese archivo.
 
-**Pendientes (14):** resto del alumno (`home`, `profile`, `exercises/[id]`) → coach (`students`, `templates/index`, `templates/create`, `programs/assign`) → `index.tsx` de arranque. `workout/active.tsx` (1200+ líneas) se migra **al final y parcialmente** — solo header, botones y tarjetas; su lógica de animación es la referencia del sistema, no algo a reescribir.
+**Hecho — `(student)/(tabs)/home.tsx`** (2 de 15). Migrada a `Screen`, `ScreenScrollView`, `Card` (`padding="lg" radius="xl"`), `Button` y `EmptyState`; el botón de lupa del header pasó de `TouchableOpacity` a `PressableScale`. El header propio (etiqueta "Hoy" + saludo grande) **no** usa `ScreenHeader` — su orden (label chico arriba, título grande abajo) es inverso al variant `tab` de `ScreenHeader` (título grande arriba, subtítulo chico abajo), así que se dejó inline a propósito. Verificada en dispositivo físico (tap de lupa navega a la biblioteca correctamente).
 
-Candidato a primitivo nuevo detectado en el camino: los **chips de categoría** están duplicados palabra por palabra entre `library.tsx` y `templates/create.tsx`. Extraer un `Chip` al migrar `create.tsx` (el array `categories` sí se queda duplicado a propósito, ver el comentario en el código).
+**Nota de entorno (2026-08-07):** si el iPhone físico da "No script URL provided" al abrir la app aunque diga estar en la misma red que el Mac, revisa si está en 5GHz — algunos routers aíslan 5GHz de 2.4GHz en subredes distintas. Cambiar el iPhone a la banda de 2.4GHz lo resolvió.
+
+**Hecho — `(student)/(tabs)/profile.tsx`** (3 de 15). Migrada a `Screen`, `ScreenScrollView`, `Card`, `Button` (input de nombre) y `PressableScale` (foto, "Cambiar Foto", cerrar sesión). El botón "Guardar" pasó de estado manual (`bg-ink-800/60` + `text-neutral-600` cuando deshabilitado) al `disabled` estándar de `Button` (opacidad 40% sobre `bg-brand-500`) — mismo criterio que el resto del sistema. El botón de cerrar sesión se dejó con estilo custom (`PressableScale` + clases propias) en vez del `Button` variant `destructive`, porque ese variant (`bg-red-500/10`) no coincide con el tratamiento original (`bg-ink-900` con ícono/texto rojo) — no se forzó el primitivo donde cambiaba el diseño visual.
+
+**Hecho — `(student)/exercises/[id].tsx`** (4 de 15). Migrada a `Screen`, `ScreenHeader` (`stacked`, solo con acción "Cerrar", sin título), `ScreenScrollView`, `ExerciseThumb` (reemplaza el bloque `Image`/`SymbolView` duplicado), `Pill` (los 3 chips de categoría/equipo/músculo) y `EmptyState` (`centered`) para "Ejercicio no encontrado". `Pill` variant `neutral` (`bg-ink-800/80`) no es pixel-igual al `bg-ink-900` original de los chips — es la variante canónica del primitivo, la diferencia es mínima y consistente con el resto de la app.
+
+**Verificado en dispositivo físico.** Único ajuste tras la prueba: `handleSaveName` no cerraba el teclado al guardar (regresión de quitar el `TouchableOpacity` que perdía el foco al tocar fuera) — se agregó `Keyboard.dismiss()` explícito. Detalle de ejercicio verificado sin incidentes.
+
+**Hecho — Coach completo: `(tabs)/templates/index.tsx`, `(tabs)/students.tsx`, `programs/assign.tsx`, `templates/create.tsx`.** Sesión única, verificada de punta a punta en simulador con un flujo real: crear plantilla → asignarla a Ana Morales → confirmar que aparece en su Home.
+
+Dos primitivos nuevos, extraídos de duplicación real (no anticipada):
+- **`Chip`** (`src/components/ui/Chip.tsx`) — los chips de categoría estaban palabra por palabra en `library.tsx` (Alumno) y `templates/create.tsx` (Coach). `library.tsx` se retocó también para consumirlo.
+- **`ReorderControls`** (`src/components/ui/ReorderControls.tsx`) — el bloque chevron-arriba/abajo/basura estaba palabra por palabra en `programs/assign.tsx` (cola de rutinas) y `templates/create.tsx` (lista de ejercicios).
+
+Recorte de alcance explícito en `templates/create.tsx`: el estado "ya agregado" del catálogo de ejercicios (antes `bg-ink-900/40` + `border-ink-800/60`) se dejó de diferenciar por fondo de tarjeta — pisar el `bg-ink-900`/`border-ink-800` de `Card` por `className` cae en el mismo problema de orden-de-cascada de NativeWind que ya documentó `PressableScale`. El check verde vs. "+" en el ícono ya comunica el estado; ver el comentario en el código.
+
+Dos botones se dejaron **fuera** del sistema a propósito, mismo criterio que el logout de `profile.tsx`: el "Listo" en pastilla de los dos modales (`assign.tsx`, `templates/create.tsx`) y "Añadir Serie" en `templates/create.tsx` — ninguno de los 4 variants de `Button` reproduce su combinación específica de color/forma sin cambiar el diseño original.
+
+**Cierre — `index.tsx` de arranque y `workout/active.tsx` (parcial).** `index.tsx`: los tres emojis (🏋️‍♂️/⚡/📈) pasaron a `SymbolView`, las dos tarjetas de beneficio a `Card`, y los dos CTA a `Button` (`primary`/`secondary`). `workout/active.tsx` (1200+ líneas) se migró **solo en header, botones y tarjetas**, tal como estaba planeado — su lógica de animación no se tocó. Detalle de qué se migró y qué se dejó fuera a propósito (el círculo de completar serie, el accesorio de teclado) en `HISTORY.md` → *Workout Mode*.
 
 ### Después del 15
 - **Paso 16** — patrones móviles: bottom sheets (vía `formSheet` de expo-router, sin dependencia nueva), swipe en listas (`ReanimatedSwipeable`, ya instalado), skeletons y pull-to-refresh.

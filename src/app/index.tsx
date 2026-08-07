@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SymbolView } from "expo-symbols";
+import { Text, View } from "react-native";
+import { Button, Card, Screen } from "@/components/ui";
+import { colors } from "@/theme/tokens";
 import { localStore } from "../database/localStore";
 
 export default function HomeScreen() {
@@ -11,11 +13,15 @@ export default function HomeScreen() {
       {/* StatusBar configura la barra superior del iPhone (hora, batería) en color blanco */}
       <StatusBar style="light" />
 
-      <SafeAreaView className="flex-1 justify-between px-6 py-8">
+      <Screen edges={["top", "bottom", "left", "right"]} className="justify-between px-6 py-8">
         {/* Sección del Logo y Encabezado */}
         <View className="items-center mt-12">
           <View className="bg-brand-500/10 border border-brand-500/20 p-5 rounded-3xl mb-4">
-            <Text className="text-5xl">🏋️‍♂️</Text>
+            <SymbolView
+              name="figure.strengthtraining.traditional"
+              tintColor={colors.brand}
+              size={44}
+            />
           </View>
           <Text className="text-3xl font-black text-white tracking-tight">
             GYM<Text className="text-brand-400">TRACK</Text>
@@ -28,8 +34,8 @@ export default function HomeScreen() {
 
         {/* Sección de Tarjetas de Información Rápida (Beneficios) */}
         <View className="gap-4 my-8">
-          <View className="bg-ink-900/60 border border-ink-900 p-4 rounded-2xl flex-row items-center gap-4">
-            <Text className="text-2xl">⚡</Text>
+          <Card padding="sm" radius="lg" className="flex-row items-center gap-4">
+            <SymbolView name="bolt.fill" tintColor={colors.brand} size={24} />
             <View className="flex-1">
               <Text className="text-white font-bold text-sm">
                 Offline-First
@@ -38,10 +44,10 @@ export default function HomeScreen() {
                 Entrena en cualquier sótano. Tus datos se guardan al instante.
               </Text>
             </View>
-          </View>
+          </Card>
 
-          <View className="bg-ink-900/60 border border-ink-900 p-4 rounded-2xl flex-row items-center gap-4">
-            <Text className="text-2xl">📈</Text>
+          <Card padding="sm" radius="lg" className="flex-row items-center gap-4">
+            <SymbolView name="chart.line.uptrend.xyaxis" tintColor={colors.brand} size={24} />
             <View className="flex-1">
               <Text className="text-white font-bold text-sm">
                 Sobrecarga Progresiva
@@ -51,38 +57,30 @@ export default function HomeScreen() {
                 entrenas.
               </Text>
             </View>
-          </View>
+          </Card>
         </View>
 
         {/* Sección de Botones de Acción */}
         <View className="gap-3">
-          <TouchableOpacity
-            activeOpacity={0.8}
-            className="bg-brand-500 py-4 rounded-xl items-center justify-center shadow-lg shadow-brand-500/20"
+          <Button
+            label="Ingresar como Alumno"
+            variant="primary"
             onPress={() => {
               localStore.set("user_role", "student");
               router.replace("/(student)/(tabs)/home");
             }}
-          >
-            <Text className="text-ink-950 font-extrabold text-base">
-              Ingresar como Alumno
-            </Text>
-          </TouchableOpacity>
+          />
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            className="bg-ink-900 border border-ink-800 py-4 rounded-xl items-center justify-center"
+          <Button
+            label="Acceso Entrenador"
+            variant="secondary"
             onPress={() => {
               localStore.set("user_role", "coach");
               router.replace("/(coach)/(tabs)/dashboard");
             }}
-          >
-            <Text className="text-white font-bold text-base">
-              Acceso Entrenador
-            </Text>
-          </TouchableOpacity>
+          />
         </View>
-      </SafeAreaView>
+      </Screen>
     </View>
   );
 }

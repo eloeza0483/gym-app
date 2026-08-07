@@ -55,6 +55,17 @@ La pantalla con más iteración del proyecto: Pasos 6 → 7 → 8 → 10 → 11.
 - **Descanso**: pasó de banner chico a `Modal` de pantalla completa (reloj mm:ss, "Saltar Descanso", auto-cierre con haptic al llegar a 0).
 - **Acciones**: "Descartar Entrenamiento" salió del pie (competía con "Terminar") y es un ícono discreto en el header. El botón manual "Descanso" se quitó por redundante.
 
+### Migración a primitivos (Paso 15, 2026-08-07) — parcial, a propósito
+
+Solo header, botones y tarjetas. La lógica de animación (entradas/salidas de la tarjeta de serie, el círculo de completar, la tira de historial) **no se tocó**.
+
+- Contenedor raíz y el modal de descanso a pantalla completa → `Screen`. La tarjeta grande de la serie actual → `Card` (`padding="none"`, el caso exacto para el que existe esa variante: tarjetas que manejan su propio scroll interno). La tarjeta del modal de override de descanso → `Card` (`padding="lg"`).
+- Las dos miniaturas de ejercicio (la del siguiente ejercicio en la pastilla, y la grande de la tarjeta actual) pasaron a `ExerciseThumb` — eran las **últimas 2 de las 4 copias** que menciona el primitivo, las otras 2 ya se habían migrado en `exercises/[id].tsx`.
+- Los presets de descanso (30/60/90/120s) pasaron a `Chip` (tenía el estado `selected` ya resuelto).
+- "Terminar Entrenamiento" y "Saltar Descanso" pasaron a `Button` (`primary`/`secondary`, `size="md"`). El resto de `TouchableOpacity` pasaron a `PressableScale` para heredar el "juice" táctil del resto de la app.
+- **Se dejaron fuera a propósito, mismo criterio que "Añadir Serie" en `templates/create.tsx`:** el círculo de completar serie (es un `Animated.View` con `interpolateColor` propio — envolverlo en `PressableScale` duplicaría la animación de escala) y el botón "Listo" del `InputAccessoryView` (usa `StyleSheet`, no `className`, por vivir fuera del árbol normal de la pantalla).
+- El botón "+ Serie" y el ícono de borrar serie también se dejaron con estilo custom en vez de `Button` — no son texto+ícono en ninguna de las dos geometrías canónicas, mismo argumento que ya está documentado para "Añadir Serie" del Coach.
+
 ### Otros detalles
 
 - Stats en vivo (duración/volumen/series) y columna "Anterior" por serie (última sesión completada con ese ejercicio) — Paso 7.
@@ -111,10 +122,12 @@ Paso 2 (2026-08-06). `(student)/exercises/library.tsx` + `[id].tsx`.
 Paso 1 (2026-08-06). `(coach)/(tabs)/students.tsx`.
 
 - `StudentRelation` tiene `payment_method: "digital"|"cash"` **ortogonal** a `status`. Persistido en MMKV bajo `"student_relations"`, seed idempotente en `useFocusEffect` desde `DEFAULT_STUDENT_RELATIONS`. `ProfessionalProfile` (con `invite_code`) igual, bajo `"professional_profile"`.
-- Pausar **preserva** el `payment_method` para que reactivar lo restaure (`getStatusActionConfig`).
+- Pausar **preserva** el `payment_method` para que reactivar lo restaure (`getStatusAction`).
 - **Fuera de alcance por decisión explícita del usuario:** cambiar el `payment_method` de un alumno existente no es editable desde la UI — se fija en el seed.
 - El `Switch` de Auto-Progresión **solo guarda la preferencia en MMKV; no dispara ninguna lógica todavía.**
 - Código de invitación con copiar vía `expo-clipboard`.
+
+**Migrada a primitivos en el Paso 15 (2026-08-07).** `getStatusPillClasses` y `getStatusActionConfig` (los dos helpers de estilo, no la lógica) se borraron: sus tres estados mapean 1:1 a las variantes canónicas de `Pill` (`danger`/`brand`/`warning`) y `Button` (`primary`/`destructive`/`secondary`) — quedaron como `getStatusPill`/`getStatusAction`, que devuelven solo `{ variant, label }`.
 
 ---
 
@@ -126,6 +139,8 @@ Paso 1.5 (2026-08-02). `(coach)/programs/assign.tsx`.
 - `students.tsx` muestra "Día N de M".
 - `professional_id: "coach-1"` sigue hardcodeado (placeholder hasta que exista auth real).
 
+**Migrada a primitivos en el Paso 15 (2026-08-07).** El bloque chevron-arriba/abajo/basura de la cola salió a `ReorderControls` (ver [Primitivos de UI](#primitivos-de-ui-144)), compartido con `templates/create.tsx`.
+
 ---
 
 ## Módulo de Plantillas (Coach)
@@ -133,6 +148,11 @@ Paso 1.5 (2026-08-02). `(coach)/programs/assign.tsx`.
 Paso 3 del bloque inicial. `(coach)/templates/create.tsx`.
 
 - Series granulares (Normal / Calentamiento / Drop / Al Fallo), reorden, superseries, buscador en modal nativo, iconos `expo-symbols`.
+
+**Migrada a primitivos en el Paso 15 (2026-08-07).**
+- Los chips de categoría y el bloque chevron-arriba/abajo/basura salieron a `Chip` y `ReorderControls` (ver [Primitivos de UI](#primitivos-de-ui-144)) — ambos estaban duplicados palabra por palabra con `exercises/library.tsx` y `programs/assign.tsx` respectivamente.
+- **Recorte de alcance:** el catálogo de ejercicios del modal ya no distingue "ya agregado" por fondo de tarjeta (antes `bg-ink-900/40` + `border-ink-800/60`) — pisar el fondo/borde propios de `Card` por `className` cae en el mismo problema de orden-de-cascada de NativeWind que documenta `PressableScale`. El indicador queda solo en el ícono (check vs. "+").
+- El botón "Añadir Serie" y el "Listo" en pastilla de los modales de buscador (acá y en `programs/assign.tsx`) se dejaron **fuera** de `Button` a propósito — ninguna de sus 4 variantes reproduce esa combinación de color/forma sin cambiar el diseño original (mismo criterio que el logout de `profile.tsx`).
 
 ---
 
@@ -163,7 +183,7 @@ Paso 3 (2026-08-02). Ambas barras migradas a `expo-router/unstable-native-tabs`.
 
 ### Primitivos de UI (14.4)
 
-11 componentes en `src/components/ui/`, más `src/utils/haptics.ts`. Decisiones que no se deducen del código:
+13 componentes en `src/components/ui/`, más `src/utils/haptics.ts`. Decisiones que no se deducen del código:
 
 - **Cada primitivo se extrajo eligiendo una variante canónica de las que ya existían, no inventando una nueva.** Si un valor te parece arbitrario (`p-5` en `Card`, `py-4 rounded-2xl` en `Button md`), es el que más se repetía en las pantallas. Cambiarlo cambia la app entera.
 - **`Button` colapsó las 3 geometrías a 2.** `py-3.5 rounded-2xl` (la intermedia) se fusionó en `md`. Se conserva el glow `shadow-lg shadow-brand-500/20` del CTA original.
@@ -177,6 +197,7 @@ Paso 3 (2026-08-02). Ambas barras migradas a `expo-router/unstable-native-tabs`.
 - **`ExerciseThumb` recibe `size` numérico y calcula el radio.** Las 4 copias previas duplicaban el tamaño en `className` **y** en `style` (`w-24 h-24` + `{ width: 96 }`), dos números a mantener sincronizados a mano.
 - **`Screen` deja `bottom` fuera de `edges` por defecto.** Con tabs, la barra nativa ya ocupa esa zona y respetarla dos veces deja un hueco. `workout/active.tsx` sí necesita pasarlo explícito (ver su sección).
 - **`safeHaptic` salió de `active.tsx` a `src/utils/haptics.ts`** junto a atajos por intención (`haptics.selection/light/medium/success/warning/error`), todos envueltos. El comentario sobre la condición de carrera no determinista del bridge nativo se movió con él.
+- **`Chip` y `ReorderControls`, agregados en el Paso 15 (2026-08-07), no en el 14.4 original.** Se detectaron al migrar pantallas, no al inventariar de entrada — misma filosofía que el resto: se extrajo la variante que ya existía, no una nueva. `Chip` viene de `exercises/library.tsx` + `templates/create.tsx` (categorías); `ReorderControls` de `programs/assign.tsx` + `templates/create.tsx` (chevron-arriba/abajo/basura). Si aparece un tercer lugar con el mismo bloque, es candidato a primitivo — ese es el patrón para detectarlos.
 
 ---
 

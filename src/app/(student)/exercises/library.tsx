@@ -6,8 +6,8 @@ import { EXERCISES_CATALOG } from "@/constants/exercises";
 import { colors } from "@/theme/tokens";
 import {
   Card,
+  Chip,
   EmptyState,
-  PressableScale,
   Screen,
   ScreenHeader,
   ScreenScrollView,
@@ -61,27 +61,14 @@ export default function ExerciseLibraryScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 24, gap: 8 }}
         >
-          {categories.map((cat) => {
-            const isSelected = selectedCategory === cat.value;
-            return (
-              <PressableScale
-                key={cat.value}
-                onPress={() => setSelectedCategory(cat.value)}
-                haptic="selection"
-                className={`px-4 py-2 rounded-full border ${
-                  isSelected ? "bg-brand-500 border-brand-500" : "bg-ink-900 border-ink-800"
-                }`}
-              >
-                <Text
-                  className={`text-xs font-bold ${
-                    isSelected ? "text-ink-950" : "text-neutral-400"
-                  }`}
-                >
-                  {cat.label}
-                </Text>
-              </PressableScale>
-            );
-          })}
+          {categories.map((cat) => (
+            <Chip
+              key={cat.value}
+              label={cat.label}
+              selected={selectedCategory === cat.value}
+              onPress={() => setSelectedCategory(cat.value)}
+            />
+          ))}
         </ScrollView>
       </View>
 

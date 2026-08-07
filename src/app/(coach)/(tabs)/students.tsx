@@ -1,6 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { View, Text, TouchableOpacity, ScrollView, Switch } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, Text, Switch } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import * as Clipboard from "expo-clipboard";
@@ -13,6 +12,17 @@ import {
 import { StudentProgram, ProgramDay } from "@/interfaces/workout";
 import { StudentRelation, ProfessionalProfile } from "@/interfaces/user";
 import { colors, ink, white } from "@/theme/tokens";
+import {
+  Button,
+  Card,
+  Pill,
+  Screen,
+  ScreenHeader,
+  ScreenScrollView,
+  type PillVariant,
+  type ButtonVariant,
+  type SymbolName,
+} from "@/components/ui";
 
 // Resumen del programa activo de un alumno, para pintarlo en su tarjeta.
 interface ActiveProgramSummary {
@@ -47,57 +57,28 @@ function ensureRelationsSeeded(existing: StudentRelation[]): StudentRelation[] {
   return [...existing, ...filled];
 }
 
-function getStatusPillClasses(relation: StudentRelation) {
+// Los tres estados de acceso mapean 1:1 a las variantes canónicas de `Pill`.
+function getStatusPill(relation: StudentRelation): { variant: PillVariant; label: string } {
   if (relation.status === "paused") {
-    return {
-      container: "bg-red-500/10 border border-red-500/20",
-      text: "text-red-500",
-      label: "Pausado (Vencido)",
-    };
+    return { variant: "danger", label: "Pausado (Vencido)" };
   }
   if (relation.payment_method === "digital") {
-    return {
-      container: "bg-brand-500/10 border border-brand-500/20",
-      text: "text-brand-500",
-      label: "Activo (Digital)",
-    };
+    return { variant: "brand", label: "Activo (Digital)" };
   }
-  return {
-    container: "bg-amber-500/10 border border-amber-500/20",
-    text: "text-amber-500",
-    label: "Activo (Efectivo)",
-  };
+  return { variant: "warning", label: "Activo (Efectivo)" };
 }
 
-function getStatusActionConfig(relation: StudentRelation) {
+// Ídem para la acción de pausar/reactivar: mapea 1:1 a las variantes de `Button`.
+function getStatusAction(
+  relation: StudentRelation
+): { label: string; icon: SymbolName; variant: ButtonVariant } {
   if (relation.status === "paused") {
-    return {
-      label: "Reactivar",
-      icon: "play.fill" as const,
-      iconColor: colors.onBrand,
-      buttonClass:
-        "bg-brand-500 py-2.5 rounded-xl flex-row justify-center items-center",
-      textClass: "text-ink-950 font-black text-xs ml-2 uppercase tracking-wider",
-    };
+    return { label: "Reactivar", icon: "play.fill", variant: "primary" };
   }
   if (relation.payment_method === "digital") {
-    return {
-      label: "Forzar Pausa",
-      icon: "pause.fill" as const,
-      iconColor: colors.danger,
-      buttonClass:
-        "bg-red-500/10 py-2.5 rounded-xl flex-row justify-center items-center border border-red-500/30",
-      textClass: "text-red-500 font-black text-xs ml-2 uppercase tracking-wider",
-    };
+    return { label: "Forzar Pausa", icon: "pause.fill", variant: "destructive" };
   }
-  return {
-    label: "Pausar",
-    icon: "pause.fill" as const,
-    iconColor: colors.icon,
-    buttonClass:
-      "bg-ink-800/80 py-2.5 rounded-xl flex-row justify-center items-center border border-ink-700/50",
-    textClass: "text-neutral-300 font-black text-xs ml-2 uppercase tracking-wider",
-  };
+  return { label: "Pausar", icon: "pause.fill", variant: "secondary" };
 }
 
 export default function CoachStudentsScreen() {
@@ -192,155 +173,131 @@ export default function CoachStudentsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-ink-950">
-      <SafeAreaView className="flex-1 px-6 pt-4" edges={["top", "left", "right"]}>
-        <View className="mb-6">
-          <Text className="text-3xl font-black text-white">Mis Alumnos</Text>
-          <Text className="text-neutral-400 text-xs mt-1 font-normal">
-            {STUDENTS_ROSTER.length} alumnos vinculados
-          </Text>
-        </View>
+    <Screen className="px-6 pt-4">
+      <ScreenHeader
+        title="Mis Alumnos"
+        subtitle={`${STUDENTS_ROSTER.length} alumnos vinculados`}
+      />
 
-        {profile && (
-          <View className="flex-row items-center justify-between bg-brand-500/10 border border-brand-500/20 rounded-2xl px-4 py-3 mb-5">
-            <View className="flex-1 pr-3">
-              <Text className="text-neutral-400 text-[10px] uppercase font-semibold tracking-wider">
-                Código de invitación
-              </Text>
-              <Text className="text-white text-lg font-black mt-0.5">
-                {profile.invite_code}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={handleCopyInviteCode}
-              activeOpacity={0.7}
-              className="bg-brand-500 px-3 py-2 rounded-xl flex-row items-center"
-            >
-              <SymbolView name="doc.on.doc.fill" tintColor={colors.onBrand} size={13} />
-              <Text className="text-ink-950 font-black text-xs ml-1.5">
-                {copied ? "¡Copiado!" : "Copiar"}
-              </Text>
-            </TouchableOpacity>
+      {profile && (
+        <View className="flex-row items-center justify-between bg-brand-500/10 border border-brand-500/20 rounded-2xl px-4 py-3 mb-5">
+          <View className="flex-1 pr-3">
+            <Text className="text-neutral-400 text-[10px] uppercase font-semibold tracking-wider">
+              Código de invitación
+            </Text>
+            <Text className="text-white text-lg font-black mt-0.5">
+              {profile.invite_code}
+            </Text>
           </View>
-        )}
+          <Button
+            label={copied ? "¡Copiado!" : "Copiar"}
+            icon="doc.on.doc.fill"
+            onPress={handleCopyInviteCode}
+            size="sm"
+            fullWidth={false}
+          />
+        </View>
+      )}
 
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 40 }}
-        >
-          {STUDENTS_ROSTER.map((student) => {
-            const program = programsByStudent[student.id];
-            const relation = relationsByStudent[student.id];
+      <ScreenScrollView>
+        {STUDENTS_ROSTER.map((student) => {
+          const program = programsByStudent[student.id];
+          const relation = relationsByStudent[student.id];
 
-            return (
-              <View
-                key={student.id}
-                className="bg-ink-900 border border-ink-800 rounded-2xl p-5 mb-4"
-              >
-                <View className="flex-row items-center">
-                  <View className="w-11 h-11 rounded-full bg-brand-500/10 border border-brand-500/20 justify-center items-center mr-3">
-                    <SymbolView name="person.fill" tintColor={colors.brand} size={18} />
-                  </View>
-                  <View className="flex-1 pr-2">
-                    <Text className="text-base font-bold text-white">{student.name}</Text>
-                    <Text className="text-neutral-500 text-[11px] mt-0.5 font-normal" numberOfLines={1}>
-                      {student.email}
-                    </Text>
-                  </View>
+          return (
+            <Card key={student.id} padding="md" className="mb-4">
+              <View className="flex-row items-center">
+                <View className="w-11 h-11 rounded-full bg-brand-500/10 border border-brand-500/20 justify-center items-center mr-3">
+                  <SymbolView name="person.fill" tintColor={colors.brand} size={18} />
                 </View>
-
-                {/* Estado de acceso, progresión automática y control de pausa */}
-                {relation && (
-                  <View className="border-t border-ink-800/60 mt-4 pt-3">
-                    {(() => {
-                      const pill = getStatusPillClasses(relation);
-                      const action = getStatusActionConfig(relation);
-                      return (
-                        <>
-                          <View className="flex-row items-center justify-between mb-3">
-                            <View className={`${pill.container} px-2.5 py-1 rounded-full`}>
-                              <Text className={`text-[10px] font-semibold uppercase ${pill.text}`}>
-                                {pill.label}
-                              </Text>
-                            </View>
-                            <View className="flex-row items-center">
-                              <Text className="text-neutral-500 text-[11px] mr-2 font-normal">
-                                Auto-Progresión
-                              </Text>
-                              <Switch
-                                value={relation.auto_progression}
-                                onValueChange={(val) =>
-                                  handleToggleAutoProgression(student.id, val)
-                                }
-                                trackColor={{ false: ink[700], true: colors.brand }}
-                                thumbColor={white}
-                                ios_backgroundColor={ink[700]}
-                                style={{ transform: [{ scale: 0.8 }] }}
-                              />
-                            </View>
-                          </View>
-                          <TouchableOpacity
-                            onPress={() => handleToggleStatus(student.id)}
-                            activeOpacity={0.8}
-                            className={action.buttonClass}
-                          >
-                            <SymbolView name={action.icon} tintColor={action.iconColor} size={13} />
-                            <Text className={action.textClass}>{action.label}</Text>
-                          </TouchableOpacity>
-                        </>
-                      );
-                    })()}
-                  </View>
-                )}
-
-                {/* Estado del programa asignado */}
-                <View className="border-t border-ink-800/60 mt-4 pt-3">
-                  {program ? (
-                    <>
-                      <View className="flex-row items-center justify-between">
-                        <Text className="text-white font-bold text-xs flex-1 pr-2" numberOfLines={1}>
-                          {program.name}
-                        </Text>
-                        <View className="bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-full">
-                          <Text className="text-[10px] font-semibold text-brand-500 uppercase">
-                            Día {program.current_position} de {program.total_days}
-                          </Text>
-                        </View>
-                      </View>
-                      <TouchableOpacity
-                        onPress={() => handleAssign(student.id, student.name)}
-                        activeOpacity={0.7}
-                        className="mt-3 bg-ink-800/80 py-2 rounded-xl flex-row justify-center items-center border border-ink-700/50"
-                      >
-                        <SymbolView name="arrow.triangle.2.circlepath" tintColor={colors.icon} size={13} />
-                        <Text className="text-neutral-300 font-bold text-xs ml-2">
-                          Cambiar Programa
-                        </Text>
-                      </TouchableOpacity>
-                    </>
-                  ) : (
-                    <>
-                      <Text className="text-neutral-500 text-xs font-normal">
-                        Sin programa asignado
-                      </Text>
-                      <TouchableOpacity
-                        onPress={() => handleAssign(student.id, student.name)}
-                        activeOpacity={0.8}
-                        className="mt-3 bg-brand-500 py-2.5 rounded-xl flex-row justify-center items-center"
-                      >
-                        <SymbolView name="plus" tintColor={colors.onBrand} size={13} />
-                        <Text className="text-ink-950 font-black text-xs ml-2 uppercase tracking-wider">
-                          Asignar Programa
-                        </Text>
-                      </TouchableOpacity>
-                    </>
-                  )}
+                <View className="flex-1 pr-2">
+                  <Text className="text-base font-bold text-white">{student.name}</Text>
+                  <Text className="text-neutral-500 text-[11px] mt-0.5 font-normal" numberOfLines={1}>
+                    {student.email}
+                  </Text>
                 </View>
               </View>
-            );
-          })}
-        </ScrollView>
-      </SafeAreaView>
-    </View>
+
+              {/* Estado de acceso, progresión automática y control de pausa */}
+              {relation && (
+                <View className="border-t border-ink-800/60 mt-4 pt-3">
+                  {(() => {
+                    const pill = getStatusPill(relation);
+                    const action = getStatusAction(relation);
+                    return (
+                      <>
+                        <View className="flex-row items-center justify-between mb-3">
+                          <Pill variant={pill.variant} label={pill.label} />
+                          <View className="flex-row items-center">
+                            <Text className="text-neutral-500 text-[11px] mr-2 font-normal">
+                              Auto-Progresión
+                            </Text>
+                            <Switch
+                              value={relation.auto_progression}
+                              onValueChange={(val) =>
+                                handleToggleAutoProgression(student.id, val)
+                              }
+                              trackColor={{ false: ink[700], true: colors.brand }}
+                              thumbColor={white}
+                              ios_backgroundColor={ink[700]}
+                              style={{ transform: [{ scale: 0.8 }] }}
+                            />
+                          </View>
+                        </View>
+                        <Button
+                          label={action.label}
+                          icon={action.icon}
+                          variant={action.variant}
+                          size="sm"
+                          onPress={() => handleToggleStatus(student.id)}
+                        />
+                      </>
+                    );
+                  })()}
+                </View>
+              )}
+
+              {/* Estado del programa asignado */}
+              <View className="border-t border-ink-800/60 mt-4 pt-3">
+                {program ? (
+                  <>
+                    <View className="flex-row items-center justify-between">
+                      <Text className="text-white font-bold text-xs flex-1 pr-2" numberOfLines={1}>
+                        {program.name}
+                      </Text>
+                      <Pill
+                        variant="brand"
+                        label={`Día ${program.current_position} de ${program.total_days}`}
+                      />
+                    </View>
+                    <Button
+                      label="Cambiar Programa"
+                      icon="arrow.triangle.2.circlepath"
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => handleAssign(student.id, student.name)}
+                      className="mt-3"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Text className="text-neutral-500 text-xs font-normal">
+                      Sin programa asignado
+                    </Text>
+                    <Button
+                      label="Asignar Programa"
+                      icon="plus"
+                      size="sm"
+                      onPress={() => handleAssign(student.id, student.name)}
+                      className="mt-3"
+                    />
+                  </>
+                )}
+              </View>
+            </Card>
+          );
+        })}
+      </ScreenScrollView>
+    </Screen>
   );
 }

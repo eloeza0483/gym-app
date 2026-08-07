@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { localStore } from "@/database/localStore";
@@ -13,7 +12,14 @@ import {
 import { createWorkoutSession, findIncompleteSession } from "@/utils/workoutSession";
 import { getStudentProfile } from "@/utils/studentProfile";
 import { colors } from "@/theme/tokens";
-import { SCROLL_BOTTOM_INSET } from "@/theme/layout";
+import {
+  Button,
+  Card,
+  EmptyState,
+  PressableScale,
+  Screen,
+  ScreenScrollView,
+} from "@/components/ui";
 
 interface NextRoutine {
   programName: string;
@@ -101,121 +107,103 @@ export default function StudentHomeScreen() {
   };
 
   return (
-    <View className="flex-1 bg-ink-950">
-      <SafeAreaView className="flex-1" edges={["top", "left", "right"]}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingHorizontal: 24,
-            paddingTop: 16,
-            // Deja aire para la burbuja flotante de "Continuar Entrenamiento",
-            // que antes tapaba el último ejercicio de la rutina.
-            paddingBottom: SCROLL_BOTTOM_INSET,
-          }}
-        >
-          {/* Cabecera con saludo y logout */}
-          <View className="flex-row justify-between items-center mb-8">
-            <View>
-              <Text className="text-neutral-400 text-xs font-semibold uppercase tracking-widest">
-                Hoy
-              </Text>
-              <Text className="text-3xl font-black text-white mt-1">
-                ¡Hola{studentFirstName ? `, ${studentFirstName}` : ""}!
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => router.push("/(student)/exercises/library")}
-              activeOpacity={0.7}
-              className="w-10 h-10 rounded-full bg-ink-900 border border-ink-800 justify-center items-center"
-            >
-              <SymbolView name="magnifyingglass" tintColor={colors.icon} size={16} />
-            </TouchableOpacity>
+    <Screen>
+      <ScreenScrollView
+        contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 16 }}
+      >
+        {/* Cabecera con saludo y logout */}
+        <View className="flex-row justify-between items-center mb-8">
+          <View>
+            <Text className="text-neutral-400 text-xs font-semibold uppercase tracking-widest">
+              Hoy
+            </Text>
+            <Text className="text-3xl font-black text-white mt-1">
+              ¡Hola{studentFirstName ? `, ${studentFirstName}` : ""}!
+            </Text>
           </View>
+          <PressableScale
+            onPress={() => router.push("/(student)/exercises/library")}
+            haptic="light"
+            accessibilityRole="button"
+            className="w-10 h-10 rounded-full bg-ink-900 border border-ink-800 justify-center items-center"
+          >
+            <SymbolView name="magnifyingglass" tintColor={colors.icon} size={16} />
+          </PressableScale>
+        </View>
 
-          {nextRoutine ? (
-            <View className="bg-ink-900 border border-ink-800 rounded-3xl p-6">
-              <View className="flex-row justify-between items-center mb-4">
-                <Text
-                  className="text-[10px] font-bold text-brand-500 uppercase tracking-widest flex-1 pr-2"
-                  numberOfLines={1}
-                >
-                  {nextRoutine.programName}
+        {nextRoutine ? (
+          <Card padding="lg" radius="xl">
+            <View className="flex-row justify-between items-center mb-4">
+              <Text
+                className="text-[10px] font-bold text-brand-500 uppercase tracking-widest flex-1 pr-2"
+                numberOfLines={1}
+              >
+                {nextRoutine.programName}
+              </Text>
+              <View className="bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-full">
+                <Text className="text-[10px] font-semibold text-brand-500 uppercase">
+                  Día {nextRoutine.dayPosition} de {nextRoutine.totalDays}
                 </Text>
-                <View className="bg-brand-500/10 border border-brand-500/20 px-2.5 py-1 rounded-full">
-                  <Text className="text-[10px] font-semibold text-brand-500 uppercase">
-                    Día {nextRoutine.dayPosition} de {nextRoutine.totalDays}
-                  </Text>
-                </View>
               </View>
+            </View>
 
-              <Text className="text-2xl font-black text-white mb-1">
-                {nextRoutine.template.name}
-              </Text>
-              <Text className="text-neutral-400 text-sm mb-6 font-normal">
-                {nextRoutine.template.exercises?.length ?? 0}{" "}
-                {(nextRoutine.template.exercises?.length ?? 0) === 1
-                  ? "ejercicio"
-                  : "ejercicios"}
-              </Text>
+            <Text className="text-2xl font-black text-white mb-1">
+              {nextRoutine.template.name}
+            </Text>
+            <Text className="text-neutral-400 text-sm mb-6 font-normal">
+              {nextRoutine.template.exercises?.length ?? 0}{" "}
+              {(nextRoutine.template.exercises?.length ?? 0) === 1
+                ? "ejercicio"
+                : "ejercicios"}
+            </Text>
 
-              {/* Lista breve de ejercicios de la rutina de hoy */}
-              <View className="mb-6">
-                {(nextRoutine.template.exercises ?? []).map((ex, idx, arr) => (
-                  <View
-                    key={ex.id || `${idx}-${ex.exercise_id}`}
-                    className={`flex-row items-center py-2.5 ${
-                      idx !== arr.length - 1 ? "border-b border-ink-800" : ""
-                    }`}
-                  >
-                    <View className="w-6 h-6 rounded-full bg-ink-800 justify-center items-center mr-3">
-                      <Text className="text-[10px] font-bold text-neutral-400">
-                        {idx + 1}
-                      </Text>
-                    </View>
-                    <Text
-                      className="text-white text-sm font-semibold flex-1"
-                      numberOfLines={1}
-                    >
-                      {ex.name}
-                    </Text>
-                    <Text className="text-neutral-500 text-xs font-normal">
-                      {ex.sets?.length || ex.target_sets || 0} series
+            {/* Lista breve de ejercicios de la rutina de hoy */}
+            <View className="mb-6">
+              {(nextRoutine.template.exercises ?? []).map((ex, idx, arr) => (
+                <View
+                  key={ex.id || `${idx}-${ex.exercise_id}`}
+                  className={`flex-row items-center py-2.5 ${
+                    idx !== arr.length - 1 ? "border-b border-ink-800" : ""
+                  }`}
+                >
+                  <View className="w-6 h-6 rounded-full bg-ink-800 justify-center items-center mr-3">
+                    <Text className="text-[10px] font-bold text-neutral-400">
+                      {idx + 1}
                     </Text>
                   </View>
-                ))}
-              </View>
+                  <Text
+                    className="text-white text-sm font-semibold flex-1"
+                    numberOfLines={1}
+                  >
+                    {ex.name}
+                  </Text>
+                  <Text className="text-neutral-500 text-xs font-normal">
+                    {ex.sets?.length || ex.target_sets || 0} series
+                  </Text>
+                </View>
+              ))}
+            </View>
 
-              <TouchableOpacity
-                onPress={handleStartWorkout}
-                activeOpacity={0.85}
-                className="bg-brand-500 py-4 rounded-2xl flex-row justify-center items-center shadow-lg shadow-brand-500/20"
-              >
-                <SymbolView name="play.fill" tintColor={colors.onBrand} size={16} />
-                <Text className="text-ink-950 font-black text-sm uppercase tracking-wider ml-2">
-                  Comenzar Entrenamiento
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View className="bg-ink-900 border border-dashed border-ink-800 rounded-3xl p-8 items-center mt-4">
-              <SymbolView
-                name="figure.strengthtraining.traditional"
-                tintColor={colors.brand}
-                size={40}
-              />
-              <Text className="text-white font-bold text-base mt-4 text-center">
-                {hasProgramWithoutDays
-                  ? "Tu programa aún no tiene rutinas"
-                  : "Aún no tienes un programa asignado"}
-              </Text>
-              <Text className="text-neutral-500 text-xs text-center mt-2 max-w-[240px] font-normal">
-                Pídele a tu coach que te asigne una rutina para empezar a
-                entrenar.
-              </Text>
-            </View>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    </View>
+            <Button
+              label="Comenzar Entrenamiento"
+              icon="play.fill"
+              onPress={handleStartWorkout}
+              haptic="medium"
+            />
+          </Card>
+        ) : (
+          <EmptyState
+            icon="figure.strengthtraining.traditional"
+            title={
+              hasProgramWithoutDays
+                ? "Tu programa aún no tiene rutinas"
+                : "Aún no tienes un programa asignado"
+            }
+            description="Pídele a tu coach que te asigne una rutina para empezar a entrenar."
+            className="mt-4"
+          />
+        )}
+      </ScreenScrollView>
+    </Screen>
   );
 }

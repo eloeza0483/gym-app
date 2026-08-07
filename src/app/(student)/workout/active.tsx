@@ -13,7 +13,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import Animated, {
   Easing,
@@ -25,9 +24,9 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { Button, Card, Chip, ExerciseThumb, PressableScale, Screen } from "@/components/ui";
 import { localStore } from "@/database/localStore";
 import { EXERCISES_CATALOG } from "@/constants/exercises";
 import {
@@ -675,17 +674,16 @@ export default function ActiveWorkoutScreen() {
   }));
 
   return (
-    <View className="flex-1 bg-ink-950">
-      <SafeAreaView className="flex-1" edges={["top", "left", "right", "bottom"]}>
+    <Screen edges={["top", "left", "right", "bottom"]}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           className="flex-1"
         >
           {/* Cabecera */}
           <View className="flex-row justify-between items-center px-6 py-4 border-b border-ink-900">
-            <TouchableOpacity onPress={() => router.back()}>
+            <PressableScale onPress={() => router.back()} accessibilityRole="button">
               <Text className="text-neutral-400 text-sm font-semibold">Salir</Text>
-            </TouchableOpacity>
+            </PressableScale>
             <Text
               className="flex-1 text-base font-extrabold text-white text-center mx-2"
               numberOfLines={1}
@@ -693,16 +691,20 @@ export default function ActiveWorkoutScreen() {
               {session?.name ?? ""}
             </Text>
             <View className="flex-row items-center">
-              <TouchableOpacity onPress={() => setIsRestPickerVisible(true)} className="ml-4">
+              <PressableScale
+                onPress={() => setIsRestPickerVisible(true)}
+                accessibilityRole="button"
+                className="ml-4"
+              >
                 <SymbolView
                   name="timer"
                   tintColor={restOverrideSeconds ? colors.brand : colors.icon}
                   size={20}
                 />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleDiscard} className="ml-4">
+              </PressableScale>
+              <PressableScale onPress={handleDiscard} accessibilityRole="button" className="ml-4">
                 <SymbolView name="trash" tintColor={colors.iconMuted} size={19} />
-              </TouchableOpacity>
+              </PressableScale>
             </View>
           </View>
 
@@ -757,20 +759,12 @@ export default function ActiveWorkoutScreen() {
                     Siguiente
                   </Text>
                   <View className="flex-row items-center self-center bg-ink-900 border border-ink-800 rounded-full pl-1 pr-3 py-1">
-                    <View className="w-6 h-6 rounded-full bg-ink-800 items-center justify-center overflow-hidden">
-                      {exerciseImageFor(nextExerciseId) ? (
-                        <Image
-                          source={{ uri: exerciseImageFor(nextExerciseId) }}
-                          style={{ width: 24, height: 24 }}
-                        />
-                      ) : (
-                        <SymbolView
-                          name="figure.strengthtraining.traditional"
-                          tintColor={colors.iconSubtle}
-                          size={12}
-                        />
-                      )}
-                    </View>
+                    <ExerciseThumb
+                      uri={exerciseImageFor(nextExerciseId)}
+                      size={24}
+                      shape="circle"
+                      placeholderTint={colors.iconSubtle}
+                    />
                     <Text
                       className="text-neutral-300 text-[11px] font-bold ml-2"
                       numberOfLines={1}
@@ -782,7 +776,7 @@ export default function ActiveWorkoutScreen() {
               )}
 
               {/* Tarjeta grande de la serie actual */}
-              <View className="flex-1 bg-ink-900 border border-ink-800 rounded-3xl overflow-hidden">
+              <Card padding="none" radius="xl" className="flex-1 overflow-hidden">
               <ScrollView
                 contentContainerStyle={styles.cardScrollContent}
                 keyboardShouldPersistTaps="handled"
@@ -799,21 +793,11 @@ export default function ActiveWorkoutScreen() {
                     exiting={cardExitAnimation()}
                     style={styles.cardContent}
                   >
-                    <View className="w-24 h-24 rounded-2xl bg-ink-800 items-center justify-center mb-3 overflow-hidden">
-                      {exerciseImageFor(currentExerciseId!) ? (
-                        <Image
-                          source={{ uri: exerciseImageFor(currentExerciseId!) }}
-                          style={{ width: 96, height: 96 }}
-                          contentFit="cover"
-                        />
-                      ) : (
-                        <SymbolView
-                          name="figure.strengthtraining.traditional"
-                          tintColor={colors.brand}
-                          size={40}
-                        />
-                      )}
-                    </View>
+                    <ExerciseThumb
+                      uri={exerciseImageFor(currentExerciseId!)}
+                      size={96}
+                      className="mb-3"
+                    />
 
                     <Text
                       className="text-white font-black text-lg text-center"
@@ -873,25 +857,27 @@ export default function ActiveWorkoutScreen() {
                 </Animated.View>
 
                 <View className="flex-row items-center mt-4">
-                  <TouchableOpacity
+                  <PressableScale
                     onPress={() => handleAddSet(currentGroup)}
+                    accessibilityRole="button"
                     className="flex-row items-center bg-ink-800 px-3 py-2 rounded-xl mr-2"
                   >
                     <SymbolView name="plus" tintColor={colors.brand} size={13} />
                     <Text className="text-brand-400 text-[11px] font-bold ml-1.5">
                       Serie
                     </Text>
-                  </TouchableOpacity>
+                  </PressableScale>
                   {/* Solo se puede borrar una serie que el alumno agregó en
                       caliente — las que vienen de la plantilla del coach no
                       tienen esta opción. */}
                   {currentSet.is_extra && (
-                    <TouchableOpacity
+                    <PressableScale
                       onPress={() => handleDeleteSet(currentGroup, currentSet)}
+                      accessibilityRole="button"
                       className="bg-ink-800 p-2 rounded-xl"
                     >
                       <SymbolView name="trash" tintColor={colors.danger} size={13} />
-                    </TouchableOpacity>
+                    </PressableScale>
                   )}
                 </View>
 
@@ -969,32 +955,37 @@ export default function ActiveWorkoutScreen() {
                   );
                 })()}
               </ScrollView>
-              </View>
+              </Card>
 
               {/* Retroceder para corregir una serie anterior, o volver a
                   avanzar hasta donde ibas (nunca más allá de la primera
                   serie sin completar) */}
               <View className="flex-row items-center py-3 px-2">
-                <TouchableOpacity onPress={handlePrev} disabled={currentStepIndex <= 0}>
+                <PressableScale
+                  onPress={handlePrev}
+                  disabled={currentStepIndex <= 0}
+                  accessibilityRole="button"
+                >
                   <SymbolView
                     name="chevron.left.circle.fill"
                     tintColor={currentStepIndex <= 0 ? colors.iconOff : colors.icon}
                     size={30}
                   />
-                </TouchableOpacity>
+                </PressableScale>
                 <Text className="text-neutral-500 text-xs font-bold mx-3">
                   {currentStepIndex + 1} / {steps.length}
                 </Text>
-                <TouchableOpacity
+                <PressableScale
                   onPress={handleNext}
                   disabled={currentStepIndex >= maxNavigableIndex}
+                  accessibilityRole="button"
                 >
                   <SymbolView
                     name="chevron.right.circle.fill"
                     tintColor={currentStepIndex >= maxNavigableIndex ? colors.iconOff : colors.icon}
                     size={30}
                   />
-                </TouchableOpacity>
+                </PressableScale>
               </View>
             </View>
           )}
@@ -1005,20 +996,16 @@ export default function ActiveWorkoutScreen() {
               visualmente con Terminar). */}
           {!isKeyboardVisible && (
             <View className="px-5 pb-3">
-              <TouchableOpacity
+              <Button
+                label="Terminar Entrenamiento"
+                variant="primary"
+                size="md"
+                icon="checkmark.circle.fill"
                 onPress={handleFinish}
-                activeOpacity={0.85}
-                className="bg-brand-500 py-3.5 rounded-2xl flex-row justify-center items-center shadow-lg shadow-brand-500/20"
-              >
-                <SymbolView name="checkmark.circle.fill" tintColor={colors.onBrand} size={16} />
-                <Text className="text-ink-950 font-black text-xs uppercase tracking-wider ml-2">
-                  Terminar Entrenamiento
-                </Text>
-              </TouchableOpacity>
+              />
             </View>
           )}
         </KeyboardAvoidingView>
-      </SafeAreaView>
 
       {/* MODAL: descanso a pantalla completa — se puede esperar o saltar */}
       <Modal
@@ -1030,48 +1017,43 @@ export default function ActiveWorkoutScreen() {
           setRestContext(null);
         }}
       >
-        <View className="flex-1 bg-ink-950">
-          <SafeAreaView className="flex-1" edges={["top", "left", "right", "bottom"]}>
-            <View className="flex-1 items-center justify-between px-8 py-8">
-              <Text className="text-neutral-500 text-xs font-black uppercase tracking-[3px] mt-6">
-                Descanso
-              </Text>
+        <Screen edges={["top", "left", "right", "bottom"]}>
+          <View className="flex-1 items-center justify-between px-8 py-8">
+            <Text className="text-neutral-500 text-xs font-black uppercase tracking-[3px] mt-6">
+              Descanso
+            </Text>
 
-              <View className="items-center">
-                <View style={styles.restClockRing}>
-                  <Text className="text-white font-black" style={styles.restClockText}>
-                    {formatMMSS(restRemainingSeconds)}
-                  </Text>
-                </View>
-                {restTargetStep && restContext ? (
-                  <Text className="text-neutral-400 text-sm font-semibold mt-6 text-center">
-                    {restTargetStep.group.sessionExercise.exercise_id ===
-                    restContext.originExerciseId
-                      ? `Siguiente: Serie ${restTargetStep.set.set_number} de ${exerciseNameFor(restContext.originExerciseId)}`
-                      : `Sigue: ${exerciseNameFor(restTargetStep.group.sessionExercise.exercise_id)}`}
-                  </Text>
-                ) : (
-                  <Text className="text-neutral-400 text-sm font-semibold mt-6 text-center">
-                    Última serie del entrenamiento
-                  </Text>
-                )}
-              </View>
-
-              <TouchableOpacity
-                onPress={() => {
-                  setRestEndsAt(null);
-                  setRestContext(null);
-                }}
-                activeOpacity={0.85}
-                className="bg-ink-800 border border-ink-700 py-4 rounded-2xl items-center w-full"
-              >
-                <Text className="text-white font-black text-xs uppercase tracking-wider">
-                  Saltar Descanso
+            <View className="items-center">
+              <View style={styles.restClockRing}>
+                <Text className="text-white font-black" style={styles.restClockText}>
+                  {formatMMSS(restRemainingSeconds)}
                 </Text>
-              </TouchableOpacity>
+              </View>
+              {restTargetStep && restContext ? (
+                <Text className="text-neutral-400 text-sm font-semibold mt-6 text-center">
+                  {restTargetStep.group.sessionExercise.exercise_id ===
+                  restContext.originExerciseId
+                    ? `Siguiente: Serie ${restTargetStep.set.set_number} de ${exerciseNameFor(restContext.originExerciseId)}`
+                    : `Sigue: ${exerciseNameFor(restTargetStep.group.sessionExercise.exercise_id)}`}
+                </Text>
+              ) : (
+                <Text className="text-neutral-400 text-sm font-semibold mt-6 text-center">
+                  Última serie del entrenamiento
+                </Text>
+              )}
             </View>
-          </SafeAreaView>
-        </View>
+
+            <Button
+              label="Saltar Descanso"
+              variant="secondary"
+              size="md"
+              onPress={() => {
+                setRestEndsAt(null);
+                setRestContext(null);
+              }}
+            />
+          </View>
+        </Screen>
       </Modal>
 
       {Platform.OS === "ios" && (
@@ -1092,7 +1074,7 @@ export default function ActiveWorkoutScreen() {
         onRequestClose={() => setIsRestPickerVisible(false)}
       >
         <View className="flex-1 bg-black/60 justify-center items-center px-8">
-          <View className="bg-ink-900 border border-ink-800 rounded-2xl p-6 w-full">
+          <Card padding="lg" radius="lg" className="w-full">
             <Text className="text-white font-black text-base mb-1 text-center">
               Tiempo de Descanso
             </Text>
@@ -1101,43 +1083,34 @@ export default function ActiveWorkoutScreen() {
             </Text>
             <View className="flex-row justify-center flex-wrap">
               {REST_PRESETS.map((secs) => (
-                <TouchableOpacity
+                <Chip
                   key={secs}
+                  label={`${secs}s`}
+                  selected={restOverrideSeconds === secs}
                   onPress={() => {
                     setRestOverrideSeconds(secs);
                     setIsRestPickerVisible(false);
                   }}
-                  className={`px-4 py-2.5 rounded-xl border mr-2 mb-2 ${
-                    restOverrideSeconds === secs
-                      ? "bg-brand-500 border-brand-500"
-                      : "bg-ink-800 border-ink-700"
-                  }`}
-                >
-                  <Text
-                    className={`font-bold text-sm ${
-                      restOverrideSeconds === secs ? "text-ink-950" : "text-white"
-                    }`}
-                  >
-                    {secs}s
-                  </Text>
-                </TouchableOpacity>
+                  className="mr-2 mb-2"
+                />
               ))}
             </View>
-            <TouchableOpacity
+            <PressableScale
               onPress={() => {
                 setRestOverrideSeconds(null);
                 setIsRestPickerVisible(false);
               }}
+              accessibilityRole="button"
               className="py-2 items-center mt-2"
             >
               <Text className="text-neutral-400 text-xs font-bold">
                 Usar el de mi coach
               </Text>
-            </TouchableOpacity>
-          </View>
+            </PressableScale>
+          </Card>
         </View>
       </Modal>
-    </View>
+    </Screen>
   );
 }
 

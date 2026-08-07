@@ -14,10 +14,12 @@
 
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { Card, type CardPadding, type CardProps, type CardRadius, type CardVariant } from "./Card";
+export { Chip, type ChipProps } from "./Chip";
 export { EmptyState, type EmptyStateProps, type EmptyStateVariant } from "./EmptyState";
 export { ExerciseThumb, type ExerciseThumbProps, type ExerciseThumbShape } from "./ExerciseThumb";
 export { Pill, type PillProps, type PillVariant } from "./Pill";
 export { PressableScale, type PressableScaleProps } from "./PressableScale";
+export { ReorderControls, type ReorderControlsProps } from "./ReorderControls";
 export { ResumeWorkoutBubble } from "./ResumeWorkoutBubble";
 export { Screen, ScreenScrollView, type ScreenProps, type ScreenScrollViewProps } from "./Screen";
 export { ScreenHeader, type ScreenHeaderProps } from "./ScreenHeader";
