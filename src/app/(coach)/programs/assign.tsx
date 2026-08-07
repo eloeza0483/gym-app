@@ -18,6 +18,7 @@ import {
   StudentProgram,
   ProgramDay,
 } from "@/interfaces/workout";
+import { colors } from "@/theme/tokens";
 
 // Cada entrada de la cola que el coach está armando. Se mantiene el nombre y el
 // conteo de ejercicios en memoria para pintar la tarjeta sin volver a buscar la
@@ -167,7 +168,7 @@ export default function AssignProgramScreen() {
               </Text>
               <View className="flex-row items-center mb-3 pb-3 border-b border-ink-800">
                 <View className="w-9 h-9 rounded-full bg-brand-500/10 border border-brand-500/20 justify-center items-center mr-3">
-                  <SymbolView name="person.fill" tintColor="#27C8F5" size={16} />
+                  <SymbolView name="person.fill" tintColor={colors.brand} size={16} />
                 </View>
                 <Text className="text-white text-base font-bold flex-1" numberOfLines={1}>
                   {studentName}
@@ -175,7 +176,7 @@ export default function AssignProgramScreen() {
               </View>
               <TextInput
                 placeholder={`Programa de ${studentName}`}
-                placeholderTextColor="#737373"
+                placeholderTextColor={colors.textPlaceholder}
                 value={programName}
                 onChangeText={setProgramName}
                 className="text-white text-base font-bold"
@@ -184,7 +185,7 @@ export default function AssignProgramScreen() {
 
             {/* Explicación del modelo de cola (evita que el coach lo confunda con días de la semana) */}
             <View className="flex-row items-start bg-ink-900/50 border border-ink-800/60 rounded-2xl p-3 mb-6">
-              <SymbolView name="info.circle.fill" tintColor="#737373" size={14} />
+              <SymbolView name="info.circle.fill" tintColor={colors.iconMuted} size={14} />
               <Text className="text-neutral-400 text-[11px] leading-relaxed flex-1 ml-2">
                 El alumno siempre abre{" "}
                 <Text className="text-neutral-300 font-bold">la siguiente rutina</Text> de esta
@@ -201,7 +202,7 @@ export default function AssignProgramScreen() {
 
             {queue.length === 0 ? (
               <View className="bg-ink-900/50 border border-dashed border-ink-800 rounded-2xl p-8 items-center mb-6">
-                <SymbolView name="list.bullet.rectangle" tintColor="#27C8F5" size={40} />
+                <SymbolView name="list.bullet.rectangle" tintColor={colors.brand} size={40} />
                 <Text className="text-white font-bold text-sm mt-3">Cola vacía</Text>
                 <Text className="text-neutral-500 text-xs text-center mt-1">
                   Agrega las rutinas que este alumno repetirá en orden.
@@ -240,7 +241,7 @@ export default function AssignProgramScreen() {
                     >
                       <SymbolView
                         name="chevron.up"
-                        tintColor={index === 0 ? "#404040" : "#a3a3a3"}
+                        tintColor={index === 0 ? colors.iconDisabled : colors.icon}
                         size={18}
                       />
                     </TouchableOpacity>
@@ -251,7 +252,7 @@ export default function AssignProgramScreen() {
                     >
                       <SymbolView
                         name="chevron.down"
-                        tintColor={index === queue.length - 1 ? "#404040" : "#a3a3a3"}
+                        tintColor={index === queue.length - 1 ? colors.iconDisabled : colors.icon}
                         size={18}
                       />
                     </TouchableOpacity>
@@ -259,7 +260,7 @@ export default function AssignProgramScreen() {
                       onPress={() => handleRemoveDay(index)}
                       className="p-1 ml-1"
                     >
-                      <SymbolView name="trash.fill" tintColor="#ef4444" size={18} />
+                      <SymbolView name="trash.fill" tintColor={colors.danger} size={18} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -270,9 +271,9 @@ export default function AssignProgramScreen() {
             <TouchableOpacity
               onPress={() => setIsModalVisible(true)}
               activeOpacity={0.8}
-              className="bg-brand-500 py-4 rounded-2xl flex-row justify-center items-center space-x-2 mt-2 shadow-lg shadow-brand-500/20"
+              className="bg-brand-500 py-4 rounded-2xl flex-row justify-center items-center gap-2 mt-2 shadow-lg shadow-brand-500/20"
             >
-              <SymbolView name="plus.circle.fill" tintColor="#000000" size={20} />
+              <SymbolView name="plus.circle.fill" tintColor={colors.onBrand} size={20} />
               <Text className="text-ink-950 font-black text-sm uppercase tracking-wider">
                 Agregar Rutina
               </Text>
@@ -302,10 +303,10 @@ export default function AssignProgramScreen() {
 
             <View className="px-6 pt-4 pb-2">
               <View className="flex-row items-center bg-ink-900 border border-ink-800 rounded-xl px-3 py-2">
-                <SymbolView name="magnifyingglass" tintColor="#737373" size={18} />
+                <SymbolView name="magnifyingglass" tintColor={colors.iconMuted} size={18} />
                 <TextInput
                   placeholder="Buscar plantilla..."
-                  placeholderTextColor="#737373"
+                  placeholderTextColor={colors.textPlaceholder}
                   value={searchQuery}
                   onChangeText={setSearchQuery}
                   className="flex-1 text-white text-sm ml-2 font-medium"
@@ -319,7 +320,7 @@ export default function AssignProgramScreen() {
             >
               {templates.length === 0 ? (
                 <View className="bg-ink-900/50 border border-dashed border-ink-800 rounded-2xl p-8 items-center mt-4">
-                  <SymbolView name="doc.text" tintColor="#27C8F5" size={40} />
+                  <SymbolView name="doc.text" tintColor={colors.brand} size={40} />
                   <Text className="text-white font-bold text-sm mt-3">
                     Aún no tienes plantillas
                   </Text>
@@ -362,7 +363,7 @@ export default function AssignProgramScreen() {
                       </View>
 
                       <View className="w-8 h-8 rounded-full justify-center items-center bg-brand-500">
-                        <SymbolView name="plus" tintColor="#000000" size={16} />
+                        <SymbolView name="plus" tintColor={colors.onBrand} size={16} />
                       </View>
                     </TouchableOpacity>
                   );

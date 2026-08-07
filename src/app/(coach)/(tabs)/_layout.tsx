@@ -1,21 +1,10 @@
 import React from "react";
-import { useColorScheme } from "react-native";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
-import { Colors } from "@/constants/theme";
-
-const BRAND = "#27C8F5";
+import { nativeTabsTheme } from "@/theme/nativeTabs";
 
 export default function CoachTabsLayout() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === "light" ? "light" : "dark"];
-
   return (
-    <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      iconColor={{ selected: BRAND, default: colors.textSecondary }}
-      labelStyle={{ selected: { color: BRAND } }}
-    >
+    <NativeTabs {...nativeTabsTheme}>
       <NativeTabs.Trigger name="dashboard">
         <NativeTabs.Trigger.Label>Panel</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon

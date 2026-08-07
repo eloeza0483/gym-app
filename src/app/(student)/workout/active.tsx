@@ -48,6 +48,7 @@ import {
   loadWorkoutData,
   updateSessionSet,
 } from "@/utils/workoutSession";
+import { colors, ink, setTypeColors } from "@/theme/tokens";
 
 const DEFAULT_REST_SECONDS = 60;
 const REST_PRESETS = [30, 60, 90, 120];
@@ -65,9 +66,9 @@ const HISTORY_STRIP_FILL_MAX_ITEMS = 5;
 // Color por tipo de serie — "normal" no lleva badge (es el caso por
 // default, marcarlo sería ruido visual constante).
 const SET_TYPE_COLORS: Partial<Record<SetType, string>> = {
-  warmup: "#f59e0b",
-  drop: "#a855f7",
-  failure: "#ef4444",
+  warmup: setTypeColors.warmup,
+  drop: setTypeColors.drop,
+  failure: setTypeColors.failure,
 };
 
 type NavDirection = "forward" | "back" | "none";
@@ -669,12 +670,12 @@ export default function ActiveWorkoutScreen() {
     backgroundColor: interpolateColor(
       completionProgress.value,
       [0, 1],
-      ["rgba(39, 200, 245, 0)", "#27C8F5"]
+      ["rgba(39, 200, 245, 0)", colors.brand]
     ),
     borderColor: interpolateColor(
       completionProgress.value,
       [0, 1],
-      ["#1F1F1F", "#27C8F5"]
+      [ink[700], colors.brand]
     ),
   }));
 
@@ -700,12 +701,12 @@ export default function ActiveWorkoutScreen() {
               <TouchableOpacity onPress={() => setIsRestPickerVisible(true)} className="ml-4">
                 <SymbolView
                   name="timer"
-                  tintColor={restOverrideSeconds ? "#27C8F5" : "#a3a3a3"}
+                  tintColor={restOverrideSeconds ? colors.brand : colors.icon}
                   size={20}
                 />
               </TouchableOpacity>
               <TouchableOpacity onPress={handleDiscard} className="ml-4">
-                <SymbolView name="trash" tintColor="#737373" size={19} />
+                <SymbolView name="trash" tintColor={colors.iconMuted} size={19} />
               </TouchableOpacity>
             </View>
           </View>
@@ -742,7 +743,7 @@ export default function ActiveWorkoutScreen() {
             <View className="flex-1 items-center justify-center px-6">
               <SymbolView
                 name="figure.strengthtraining.traditional"
-                tintColor="#27C8F5"
+                tintColor={colors.brand}
                 size={40}
               />
               <Text className="text-white font-bold text-base mt-4 text-center">
@@ -770,7 +771,7 @@ export default function ActiveWorkoutScreen() {
                       ) : (
                         <SymbolView
                           name="figure.strengthtraining.traditional"
-                          tintColor="#525252"
+                          tintColor={colors.iconSubtle}
                           size={12}
                         />
                       )}
@@ -813,7 +814,7 @@ export default function ActiveWorkoutScreen() {
                       ) : (
                         <SymbolView
                           name="figure.strengthtraining.traditional"
-                          tintColor="#27C8F5"
+                          tintColor={colors.brand}
                           size={40}
                         />
                       )}
@@ -865,7 +866,7 @@ export default function ActiveWorkoutScreen() {
                               Platform.OS === "ios" ? SET_INPUT_ACCESSORY_ID : undefined
                             }
                             placeholder={f.placeholder}
-                            placeholderTextColor="#525252"
+                            placeholderTextColor={colors.textPlaceholderDim}
                             keyboardType="numeric"
                             className="bg-ink-950 text-white text-xl font-black text-center py-3 rounded-2xl border border-ink-800"
                             style={{ width: 96 }}
@@ -881,7 +882,7 @@ export default function ActiveWorkoutScreen() {
                     onPress={() => handleAddSet(currentGroup)}
                     className="flex-row items-center bg-ink-800 px-3 py-2 rounded-xl mr-2"
                   >
-                    <SymbolView name="plus" tintColor="#27C8F5" size={13} />
+                    <SymbolView name="plus" tintColor={colors.brand} size={13} />
                     <Text className="text-brand-400 text-[11px] font-bold ml-1.5">
                       Serie
                     </Text>
@@ -894,7 +895,7 @@ export default function ActiveWorkoutScreen() {
                       onPress={() => handleDeleteSet(currentGroup, currentSet)}
                       className="bg-ink-800 p-2 rounded-xl"
                     >
-                      <SymbolView name="trash" tintColor="#ef4444" size={13} />
+                      <SymbolView name="trash" tintColor={colors.danger} size={13} />
                     </TouchableOpacity>
                   )}
                 </View>
@@ -908,7 +909,7 @@ export default function ActiveWorkoutScreen() {
                   >
                     <SymbolView
                       name="checkmark"
-                      tintColor={currentSet.is_completed ? "#000000" : "#404040"}
+                      tintColor={currentSet.is_completed ? colors.onBrand : colors.iconDisabled}
                       size={26}
                     />
                   </Animated.View>
@@ -982,7 +983,7 @@ export default function ActiveWorkoutScreen() {
                 <TouchableOpacity onPress={handlePrev} disabled={currentStepIndex <= 0}>
                   <SymbolView
                     name="chevron.left.circle.fill"
-                    tintColor={currentStepIndex <= 0 ? "#262626" : "#a3a3a3"}
+                    tintColor={currentStepIndex <= 0 ? colors.iconOff : colors.icon}
                     size={30}
                   />
                 </TouchableOpacity>
@@ -995,7 +996,7 @@ export default function ActiveWorkoutScreen() {
                 >
                   <SymbolView
                     name="chevron.right.circle.fill"
-                    tintColor={currentStepIndex >= maxNavigableIndex ? "#262626" : "#a3a3a3"}
+                    tintColor={currentStepIndex >= maxNavigableIndex ? colors.iconOff : colors.icon}
                     size={30}
                   />
                 </TouchableOpacity>
@@ -1014,7 +1015,7 @@ export default function ActiveWorkoutScreen() {
                 activeOpacity={0.85}
                 className="bg-brand-500 py-3.5 rounded-2xl flex-row justify-center items-center shadow-lg shadow-brand-500/20"
               >
-                <SymbolView name="checkmark.circle.fill" tintColor="#000000" size={16} />
+                <SymbolView name="checkmark.circle.fill" tintColor={colors.onBrand} size={16} />
                 <Text className="text-ink-950 font-black text-xs uppercase tracking-wider ml-2">
                   Terminar Entrenamiento
                 </Text>
@@ -1179,7 +1180,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   historyStrip: {
-    backgroundColor: "#141414",
+    backgroundColor: ink[800],
     borderRadius: 14,
     overflow: "hidden",
   },
@@ -1201,7 +1202,7 @@ const styles = StyleSheet.create({
   },
   historyStripDivider: {
     borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: "#262626",
+    borderRightColor: colors.borderOnElevated,
   },
   historyStripItemActive: {
     backgroundColor: "rgba(39, 200, 245, 0.10)",
@@ -1218,12 +1219,12 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   historyStripLabel: {
-    color: "#737373",
+    color: colors.textMuted,
     fontSize: 10,
     fontWeight: "800",
   },
   historyStripValue: {
-    color: "#ffffff",
+    color: colors.textPrimary,
     fontSize: 13,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
@@ -1245,14 +1246,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "flex-end",
     alignItems: "center",
-    backgroundColor: "#141414",
+    backgroundColor: ink[800],
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#262626",
+    borderTopColor: colors.borderOnElevated,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
   keyboardAccessoryText: {
-    color: "#27C8F5",
+    color: colors.brand,
     fontSize: 15,
     fontWeight: "800",
   },

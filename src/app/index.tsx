@@ -27,7 +27,7 @@ export default function HomeScreen() {
         </View>
 
         {/* Sección de Tarjetas de Información Rápida (Beneficios) */}
-        <View className="space-y-4 my-8">
+        <View className="gap-4 my-8">
           <View className="bg-ink-900/60 border border-ink-900 p-4 rounded-2xl flex-row items-center gap-4">
             <Text className="text-2xl">⚡</Text>
             <View className="flex-1">
@@ -40,7 +40,7 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <View className="bg-ink-900/60 border border-ink-900 p-4 rounded-2xl flex-row items-center gap-4 mt-3">
+          <View className="bg-ink-900/60 border border-ink-900 p-4 rounded-2xl flex-row items-center gap-4">
             <Text className="text-2xl">📈</Text>
             <View className="flex-1">
               <Text className="text-white font-bold text-sm">
@@ -55,10 +55,10 @@ export default function HomeScreen() {
         </View>
 
         {/* Sección de Botones de Acción */}
-        <View className="space-y-3">
+        <View className="gap-3">
           <TouchableOpacity
             activeOpacity={0.8}
-            className="bg-brand-500 py-4 rounded-xl items-center justify-center shadow-lg shadow-brand-500/20 mb-3"
+            className="bg-brand-500 py-4 rounded-xl items-center justify-center shadow-lg shadow-brand-500/20"
             onPress={() => {
               localStore.set("user_role", "student");
               router.replace("/(student)/(tabs)/home");

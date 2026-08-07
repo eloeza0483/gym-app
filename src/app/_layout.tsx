@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments }
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { useColorScheme } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { localStore } from "../database/localStore";
 
 import "../global.css";
@@ -32,17 +33,21 @@ export default function RootLayout() {
     }
   }, [segments]);
   return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      {/* Usamos un Stack de pantallas sin barra superior nativa */}
-      <Stack screenOptions={{ headerShown: false }}>
-        {/* 1. Pantalla de Bienvenida (Login) */}
-        <Stack.Screen name="index" />
-        {/* 2. Grupo de pantallas del Alumno */}
-        <Stack.Screen name="(student)" />
-        {/* 3. Grupo de pantallas del Entrenador */}
-        <Stack.Screen name="(coach)" />
-      </Stack>
-    </ThemeProvider>
+    // GestureHandlerRootView en la raíz: requisito de react-native-gesture-handler
+    // para que los gestos (swipe en listas) funcionen en toda la app.
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+        <AnimatedSplashOverlay />
+        {/* Usamos un Stack de pantallas sin barra superior nativa */}
+        <Stack screenOptions={{ headerShown: false }}>
+          {/* 1. Pantalla de Bienvenida (Login) */}
+          <Stack.Screen name="index" />
+          {/* 2. Grupo de pantallas del Alumno */}
+          <Stack.Screen name="(student)" />
+          {/* 3. Grupo de pantallas del Entrenador */}
+          <Stack.Screen name="(coach)" />
+        </Stack>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }

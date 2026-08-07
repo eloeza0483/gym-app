@@ -18,10 +18,10 @@ import {
   Exercise,
   RoutineTemplate,
   TemplateExercise,
-  TemplateSet,
   SetType,
-  SET_TYPE_LABELS,
 } from "@/interfaces/workout";
+import * as templateBuilder from "@/utils/templateBuilder";
+import { colors } from "@/theme/tokens";
 
 export default function CreateTemplateScreen() {
   const router = useRouter();
@@ -55,178 +55,49 @@ export default function CreateTemplateScreen() {
     });
   }, [searchQuery, selectedCategory]);
 
-  // 1. Agregar ejercicio desde el Modal
+  // Handlers de edición — delegan a la lógica pura en `src/utils/templateBuilder.ts`
+  // (probada por unit tests, ver `templateBuilder.test.ts`).
   const handleAddExerciseFromModal = (exercise: Exercise) => {
-    const newTemplateExercise: TemplateExercise = {
-      id: `ex-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      exercise_id: exercise.id,
-      name: exercise.name,
-      order_position: selectedExercises.length + 1,
-      sets: [
-        {
-          id: `set-1-${Date.now()}`,
-          set_number: 1,
-          type: "normal",
-          target_reps: "10-12",
-          target_rpe: 8,
-        },
-        {
-          id: `set-2-${Date.now()}`,
-          set_number: 2,
-          type: "normal",
-          target_reps: "10-12",
-          target_rpe: 8,
-        },
-        {
-          id: `set-3-${Date.now()}`,
-          set_number: 3,
-          type: "normal",
-          target_reps: "10-12",
-          target_rpe: 8,
-        },
-      ],
-    };
-
-    setSelectedExercises((prev) => [...prev, newTemplateExercise]);
+    setSelectedExercises((prev) => templateBuilder.addExerciseFromCatalog(prev, exercise));
   };
 
-  // 2. Eliminar un ejercicio
   const handleRemoveExercise = (index: number) => {
-    setSelectedExercises((prev) => {
-      const updated = prev.filter((_, i) => i !== index);
-      return updated.map((item, i) => ({ ...item, order_position: i + 1 }));
-    });
+    setSelectedExercises((prev) => templateBuilder.removeExercise(prev, index));
   };
 
-  // 3. Reordenar ejercicios (Mover arriba / abajo)
   const handleMoveExercise = (index: number, direction: "up" | "down") => {
-    if (
-      (direction === "up" && index === 0) ||
-      (direction === "down" && index === selectedExercises.length - 1)
-    ) {
-      return;
-    }
-
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
-    const updated = [...selectedExercises];
-    const temp = updated[index];
-    updated[index] = updated[targetIndex];
-    updated[targetIndex] = temp;
-
-    // Recalcular posiciones
-    const reordered = updated.map((item, i) => ({ ...item, order_position: i + 1 }));
-    setSelectedExercises(reordered);
+    setSelectedExercises((prev) => templateBuilder.moveExercise(prev, index, direction));
   };
 
-  // 4. Agregar Serie a un Ejercicio
   const handleAddSet = (exerciseIndex: number) => {
-    setSelectedExercises((prev) => {
-      const updated = [...prev];
-      const targetEx = { ...updated[exerciseIndex] };
-      const currentSets = targetEx.sets;
-      const lastSet = currentSets[currentSets.length - 1];
-
-      const newSet: TemplateSet = {
-        id: `set-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-        set_number: currentSets.length + 1,
-        type: lastSet ? lastSet.type : "normal",
-        target_reps: lastSet ? lastSet.target_reps : "10-12",
-        target_rpe: lastSet ? lastSet.target_rpe : 8,
-      };
-
-      targetEx.sets = [...currentSets, newSet];
-      updated[exerciseIndex] = targetEx;
-      return updated;
-    });
+    setSelectedExercises((prev) => templateBuilder.addSet(prev, exerciseIndex));
   };
 
-  // 5. Eliminar Serie
   const handleRemoveSet = (exerciseIndex: number, setIndex: number) => {
-    setSelectedExercises((prev) => {
-      const updated = [...prev];
-      const targetEx = { ...updated[exerciseIndex] };
-      if (targetEx.sets.length <= 1) return prev; // Mantener al menos 1 serie
-
-      const filteredSets = targetEx.sets.filter((_, i) => i !== setIndex);
-      targetEx.sets = filteredSets.map((s, i) => ({ ...s, set_number: i + 1 }));
-      updated[exerciseIndex] = targetEx;
-      return updated;
-    });
+    setSelectedExercises((prev) => templateBuilder.removeSet(prev, exerciseIndex, setIndex));
   };
 
-  // 6. Cambiar el tipo de serie (Ciclo: Normal -> Calentamiento -> Drop Set -> Al Fallo)
   const handleCycleSetType = (exerciseIndex: number, setIndex: number) => {
-    const types: SetType[] = ["normal", "warmup", "drop", "failure"];
-    setSelectedExercises((prev) => {
-      const updated = [...prev];
-      const targetEx = { ...updated[exerciseIndex] };
-      const sets = [...targetEx.sets];
-      const currentType = sets[setIndex].type;
-      const nextIndex = (types.indexOf(currentType) + 1) % types.length;
-
-      sets[setIndex] = { ...sets[setIndex], type: types[nextIndex] };
-      targetEx.sets = sets;
-      updated[exerciseIndex] = targetEx;
-      return updated;
-    });
+    setSelectedExercises((prev) => templateBuilder.cycleSetType(prev, exerciseIndex, setIndex));
   };
 
-  // 7. Modificar campo de una serie (Reps o RPE)
   const handleUpdateSetField = (
     exerciseIndex: number,
     setIndex: number,
     field: "target_reps" | "target_rpe",
     value: string
   ) => {
-    setSelectedExercises((prev) => {
-      const updated = [...prev];
-      const targetEx = { ...updated[exerciseIndex] };
-      const sets = [...targetEx.sets];
-
-      if (field === "target_reps") {
-        sets[setIndex] = { ...sets[setIndex], target_reps: value };
-      } else if (field === "target_rpe") {
-        const parsed = parseFloat(value);
-        sets[setIndex] = {
-          ...sets[setIndex],
-          target_rpe: isNaN(parsed) ? undefined : parsed,
-        };
-      }
-
-      targetEx.sets = sets;
-      updated[exerciseIndex] = targetEx;
-      return updated;
-    });
+    setSelectedExercises((prev) =>
+      templateBuilder.updateSetField(prev, exerciseIndex, setIndex, field, value)
+    );
   };
 
-  // 8. Alternar Grupo de Superserie (Ciclo: ninguno -> A -> B -> C -> ninguno)
   const handleToggleSuperset = (exerciseIndex: number) => {
-    const groups = [undefined, "A", "B", "C"];
-    setSelectedExercises((prev) => {
-      const updated = [...prev];
-      const currentGroup = updated[exerciseIndex].superset_group;
-      const nextIndex = (groups.indexOf(currentGroup) + 1) % groups.length;
-
-      updated[exerciseIndex] = {
-        ...updated[exerciseIndex],
-        superset_group: groups[nextIndex],
-      };
-      return updated;
-    });
+    setSelectedExercises((prev) => templateBuilder.toggleSuperset(prev, exerciseIndex));
   };
 
-  // 9. Actualizar el descanso planeado (segundos) de un ejercicio — alimenta
-  // el temporizador automático en el Modo Entrenamiento del alumno.
   const handleUpdateRestSeconds = (exerciseIndex: number, value: string) => {
-    const parsed = parseInt(value, 10);
-    setSelectedExercises((prev) => {
-      const updated = [...prev];
-      updated[exerciseIndex] = {
-        ...updated[exerciseIndex],
-        rest_seconds: value.trim() === "" || isNaN(parsed) ? undefined : parsed,
-      };
-      return updated;
-    });
+    setSelectedExercises((prev) => templateBuilder.updateRestSeconds(prev, exerciseIndex, value));
   };
 
   // Guardar plantilla en MMKV
@@ -299,14 +170,14 @@ export default function CreateTemplateScreen() {
               </Text>
               <TextInput
                 placeholder="Nombre de la Rutina (ej: Torso Enfoque Fuerza)"
-                placeholderTextColor="#737373"
+                placeholderTextColor={colors.textPlaceholder}
                 value={name}
                 onChangeText={setName}
                 className="text-white text-base font-bold pb-3 border-b border-ink-800"
               />
               <TextInput
                 placeholder="Descripción o notas (opcional)"
-                placeholderTextColor="#737373"
+                placeholderTextColor={colors.textPlaceholder}
                 value={description}
                 onChangeText={setDescription}
                 multiline
@@ -324,7 +195,7 @@ export default function CreateTemplateScreen() {
 
             {selectedExercises.length === 0 ? (
               <View className="bg-ink-900/50 border border-dashed border-ink-800 rounded-2xl p-8 items-center mb-6">
-                <SymbolView name="plus.circle.fill" tintColor="#27C8F5" size={40} />
+                <SymbolView name="plus.circle.fill" tintColor={colors.brand} size={40} />
                 <Text className="text-white font-bold text-sm mt-3">Sin ejercicios agregados</Text>
                 <Text className="text-neutral-500 text-xs text-center mt-1">
                   Toca el botón "+ Agregar Ejercicios" para abrir el buscador.
@@ -338,7 +209,7 @@ export default function CreateTemplateScreen() {
                 >
                   {/* Fila Superior: Nombre del Ejercicio + Controles de Ordenamiento */}
                   <View className="flex-row justify-between items-center mb-3">
-                    <View className="flex-1 flex-row items-center space-x-2">
+                    <View className="flex-1 flex-row items-center">
                       <Text className="text-brand-500 font-extrabold text-sm mr-2">
                         #{exItem.order_position}
                       </Text>
@@ -368,7 +239,7 @@ export default function CreateTemplateScreen() {
                     </View>
 
                     {/* Botones de Reordenamiento y Eliminar */}
-                    <View className="flex-row items-center space-x-1 ml-2">
+                    <View className="flex-row items-center gap-1 ml-2">
                       <TouchableOpacity
                         onPress={() => handleMoveExercise(exIdx, "up")}
                         disabled={exIdx === 0}
@@ -376,7 +247,7 @@ export default function CreateTemplateScreen() {
                       >
                         <SymbolView
                           name="chevron.up"
-                          tintColor={exIdx === 0 ? "#404040" : "#a3a3a3"}
+                          tintColor={exIdx === 0 ? colors.iconDisabled : colors.icon}
                           size={18}
                         />
                       </TouchableOpacity>
@@ -388,7 +259,7 @@ export default function CreateTemplateScreen() {
                         <SymbolView
                           name="chevron.down"
                           tintColor={
-                            exIdx === selectedExercises.length - 1 ? "#404040" : "#a3a3a3"
+                            exIdx === selectedExercises.length - 1 ? colors.iconDisabled : colors.icon
                           }
                           size={18}
                         />
@@ -397,7 +268,7 @@ export default function CreateTemplateScreen() {
                         onPress={() => handleRemoveExercise(exIdx)}
                         className="p-1 ml-1"
                       >
-                        <SymbolView name="trash.fill" tintColor="#ef4444" size={18} />
+                        <SymbolView name="trash.fill" tintColor={colors.danger} size={18} />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -405,7 +276,7 @@ export default function CreateTemplateScreen() {
                   {/* Descanso planeado entre series */}
                   <View className="flex-row items-center justify-between py-2 px-1 mb-1">
                     <View className="flex-row items-center">
-                      <SymbolView name="timer" tintColor="#737373" size={13} />
+                      <SymbolView name="timer" tintColor={colors.iconMuted} size={13} />
                       <Text className="text-[11px] font-bold text-neutral-500 ml-1.5">
                         Descanso (seg)
                       </Text>
@@ -414,7 +285,7 @@ export default function CreateTemplateScreen() {
                       value={exItem.rest_seconds !== undefined ? String(exItem.rest_seconds) : ""}
                       onChangeText={(val) => handleUpdateRestSeconds(exIdx, val)}
                       placeholder="90"
-                      placeholderTextColor="#525252"
+                      placeholderTextColor={colors.textPlaceholderDim}
                       keyboardType="numeric"
                       className="w-16 bg-ink-950 text-white text-xs font-bold text-center py-1.5 rounded-lg border border-ink-800"
                     />
@@ -468,7 +339,7 @@ export default function CreateTemplateScreen() {
                               handleUpdateSetField(exIdx, setIdx, "target_reps", val)
                             }
                             placeholder="10-12"
-                            placeholderTextColor="#525252"
+                            placeholderTextColor={colors.textPlaceholderDim}
                             keyboardType="default"
                             className="bg-ink-900 text-white text-xs font-bold text-center py-1.5 rounded-lg border border-ink-800"
                           />
@@ -482,7 +353,7 @@ export default function CreateTemplateScreen() {
                               handleUpdateSetField(exIdx, setIdx, "target_rpe", val)
                             }
                             placeholder="8"
-                            placeholderTextColor="#525252"
+                            placeholderTextColor={colors.textPlaceholderDim}
                             keyboardType="numeric"
                             className="bg-ink-900 text-white text-xs font-bold text-center py-1.5 rounded-lg border border-ink-800"
                           />
@@ -493,7 +364,7 @@ export default function CreateTemplateScreen() {
                           onPress={() => handleRemoveSet(exIdx, setIdx)}
                           className="w-8 items-center justify-center py-1"
                         >
-                          <SymbolView name="xmark" tintColor="#737373" size={14} />
+                          <SymbolView name="xmark" tintColor={colors.iconMuted} size={14} />
                         </TouchableOpacity>
                       </View>
                     );
@@ -502,9 +373,9 @@ export default function CreateTemplateScreen() {
                   {/* Botón Agregar Serie */}
                   <TouchableOpacity
                     onPress={() => handleAddSet(exIdx)}
-                    className="mt-3 bg-ink-800/80 py-2 rounded-xl flex-row justify-center items-center space-x-2 border border-ink-700/50"
+                    className="mt-3 bg-ink-800/80 py-2 rounded-xl flex-row justify-center items-center gap-2 border border-ink-700/50"
                   >
-                    <SymbolView name="plus" tintColor="#27C8F5" size={14} />
+                    <SymbolView name="plus" tintColor={colors.brand} size={14} />
                     <Text className="text-brand-400 font-extrabold text-xs">Añadir Serie</Text>
                   </TouchableOpacity>
                 </View>
@@ -515,9 +386,9 @@ export default function CreateTemplateScreen() {
             <TouchableOpacity
               onPress={() => setIsModalVisible(true)}
               activeOpacity={0.8}
-              className="bg-brand-500 py-4 rounded-2xl flex-row justify-center items-center space-x-2 mt-2 shadow-lg shadow-brand-500/20"
+              className="bg-brand-500 py-4 rounded-2xl flex-row justify-center items-center gap-2 mt-2 shadow-lg shadow-brand-500/20"
             >
-              <SymbolView name="plus.circle.fill" tintColor="#000000" size={20} />
+              <SymbolView name="plus.circle.fill" tintColor={colors.onBrand} size={20} />
               <Text className="text-ink-950 font-black text-sm uppercase tracking-wider">
                 Agregar Ejercicios
               </Text>
@@ -549,10 +420,10 @@ export default function CreateTemplateScreen() {
             {/* Campo de Búsqueda */}
             <View className="px-6 pt-4 pb-2">
               <View className="flex-row items-center bg-ink-900 border border-ink-800 rounded-xl px-3 py-2">
-                <SymbolView name="magnifyingglass" tintColor="#737373" size={18} />
+                <SymbolView name="magnifyingglass" tintColor={colors.iconMuted} size={18} />
                 <TextInput
                   placeholder="Buscar por nombre (ej: Press de Banca)..."
-                  placeholderTextColor="#737373"
+                  placeholderTextColor={colors.textPlaceholder}
                   value={searchQuery}
                   onChangeText={setSearchQuery}
                   className="flex-1 text-white text-sm ml-2 font-medium"
@@ -614,7 +485,7 @@ export default function CreateTemplateScreen() {
                   >
                     <View className="flex-1 pr-4">
                       <Text className="text-white font-bold text-sm mb-1">{ex.name}</Text>
-                      <View className="flex-row items-center space-x-2">
+                      <View className="flex-row items-center gap-2">
                         <Text className="text-[10px] text-brand-400 font-bold uppercase">
                           {ex.body_part}
                         </Text>
@@ -630,7 +501,7 @@ export default function CreateTemplateScreen() {
                     >
                       <SymbolView
                         name={isAlreadyAdded ? "checkmark" : "plus"}
-                        tintColor={isAlreadyAdded ? "#27C8F5" : "#000000"}
+                        tintColor={isAlreadyAdded ? colors.brand : colors.onBrand}
                         size={16}
                       />
                     </View>

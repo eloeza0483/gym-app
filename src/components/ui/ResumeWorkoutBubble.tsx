@@ -7,12 +7,8 @@ import { SymbolView } from "expo-symbols";
 import { CURRENT_STUDENT_ID } from "@/constants/students";
 import { WorkoutSession } from "@/interfaces/workout";
 import { findIncompleteSession } from "@/utils/workoutSession";
-
-// Distancia extra sobre el inset seguro para despegar la burbuja de la
-// barra nativa de tabs (Liquid Glass/Material 3) — no hay una constante de
-// altura de esa barra en el código, así que este valor se ajustó a ojo en
-// el simulador.
-const TAB_BAR_CLEARANCE = 78;
+import { colors } from "@/theme/tokens";
+import { TAB_BAR_CLEARANCE } from "@/theme/layout";
 
 // Ruta donde la burbuja no debe mostrarse: la propia sesión activa (se
 // vería flotando sobre sí misma).
@@ -82,7 +78,7 @@ export function ResumeWorkoutBubble() {
         className="bg-ink-900 border border-brand-500/30 rounded-3xl px-5 py-4 flex-row items-center shadow-lg shadow-brand-500/20"
       >
         <View className="w-12 h-12 rounded-full bg-brand-500/15 justify-center items-center mr-4">
-          <SymbolView name="figure.strengthtraining.traditional" tintColor="#27C8F5" size={22} />
+          <SymbolView name="figure.strengthtraining.traditional" tintColor={colors.brand} size={22} />
         </View>
 
         <View className="flex-1">
@@ -96,7 +92,7 @@ export function ResumeWorkoutBubble() {
         </View>
 
         <View className="w-10 h-10 rounded-full bg-brand-500 justify-center items-center ml-2">
-          <SymbolView name="play.fill" tintColor="#000000" size={14} />
+          <SymbolView name="play.fill" tintColor={colors.onBrand} size={14} />
         </View>
       </TouchableOpacity>
     </Animated.View>

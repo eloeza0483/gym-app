@@ -4,13 +4,16 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { localStore } from "@/database/localStore";
-import { CURRENT_STUDENT_ID, STUDENTS_ROSTER } from "@/constants/students";
+import { CURRENT_STUDENT_ID } from "@/constants/students";
 import {
   ProgramDay,
   RoutineTemplate,
   StudentProgram,
 } from "@/interfaces/workout";
 import { createWorkoutSession, findIncompleteSession } from "@/utils/workoutSession";
+import { getStudentProfile } from "@/utils/studentProfile";
+import { colors } from "@/theme/tokens";
+import { SCROLL_BOTTOM_INSET } from "@/theme/layout";
 
 interface NextRoutine {
   programName: string;
@@ -23,13 +26,16 @@ export default function StudentHomeScreen() {
   const router = useRouter();
   const [nextRoutine, setNextRoutine] = useState<NextRoutine | null>(null);
   const [hasProgramWithoutDays, setHasProgramWithoutDays] = useState(false);
-
-  const currentStudent = STUDENTS_ROSTER.find((s) => s.id === CURRENT_STUDENT_ID);
+  const [studentFirstName, setStudentFirstName] = useState<string | undefined>();
 
   // Recarga al ganar foco: el coach puede haber asignado/cambiado el programa
-  // mientras el alumno tenía la app en background.
+  // mientras el alumno tenía la app en background, o el alumno pudo haber
+  // editado su nombre en la pestaña Perfil.
   useFocusEffect(
     useCallback(() => {
+      const profile = getStudentProfile(CURRENT_STUDENT_ID);
+      setStudentFirstName(profile?.name.split(" ")[0]);
+
       const programs =
         localStore.getObject<StudentProgram[]>("student_programs") || [];
       const activeProgram = programs.find(
@@ -82,11 +88,6 @@ export default function StudentHomeScreen() {
     }, [])
   );
 
-  const handleLogout = () => {
-    localStore.delete("user_role");
-    router.replace("/");
-  };
-
   const handleStartWorkout = () => {
     if (!nextRoutine) return;
 
@@ -107,7 +108,9 @@ export default function StudentHomeScreen() {
           contentContainerStyle={{
             paddingHorizontal: 24,
             paddingTop: 16,
-            paddingBottom: 40,
+            // Deja aire para la burbuja flotante de "Continuar Entrenamiento",
+            // que antes tapaba el último ejercicio de la rutina.
+            paddingBottom: SCROLL_BOTTOM_INSET,
           }}
         >
           {/* Cabecera con saludo y logout */}
@@ -117,19 +120,15 @@ export default function StudentHomeScreen() {
                 Hoy
               </Text>
               <Text className="text-3xl font-black text-white mt-1">
-                ¡Hola{currentStudent ? `, ${currentStudent.name.split(" ")[0]}` : ""}!
+                ¡Hola{studentFirstName ? `, ${studentFirstName}` : ""}!
               </Text>
             </View>
             <TouchableOpacity
-              onPress={handleLogout}
+              onPress={() => router.push("/(student)/exercises/library")}
               activeOpacity={0.7}
               className="w-10 h-10 rounded-full bg-ink-900 border border-ink-800 justify-center items-center"
             >
-              <SymbolView
-                name="rectangle.portrait.and.arrow.right"
-                tintColor="#a3a3a3"
-                size={16}
-              />
+              <SymbolView name="magnifyingglass" tintColor={colors.icon} size={16} />
             </TouchableOpacity>
           </View>
 
@@ -191,7 +190,7 @@ export default function StudentHomeScreen() {
                 activeOpacity={0.85}
                 className="bg-brand-500 py-4 rounded-2xl flex-row justify-center items-center shadow-lg shadow-brand-500/20"
               >
-                <SymbolView name="play.fill" tintColor="#000000" size={16} />
+                <SymbolView name="play.fill" tintColor={colors.onBrand} size={16} />
                 <Text className="text-ink-950 font-black text-sm uppercase tracking-wider ml-2">
                   Comenzar Entrenamiento
                 </Text>
@@ -201,7 +200,7 @@ export default function StudentHomeScreen() {
             <View className="bg-ink-900 border border-dashed border-ink-800 rounded-3xl p-8 items-center mt-4">
               <SymbolView
                 name="figure.strengthtraining.traditional"
-                tintColor="#27C8F5"
+                tintColor={colors.brand}
                 size={40}
               />
               <Text className="text-white font-bold text-base mt-4 text-center">
