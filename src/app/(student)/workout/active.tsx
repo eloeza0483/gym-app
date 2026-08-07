@@ -50,6 +50,7 @@ import {
 } from "@/utils/workoutSession";
 import { colors, ink, setTypeColors } from "@/theme/tokens";
 import { InterFamily } from "@/theme/fonts";
+import { safeHaptic } from "@/utils/haptics";
 
 const DEFAULT_REST_SECONDS = 60;
 const REST_PRESETS = [30, 60, 90, 120];
@@ -137,13 +138,6 @@ function formatMMSS(totalSeconds: number): string {
   const m = Math.floor(clamped / 60);
   const s = clamped % 60;
   return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-// El feedback táctil es decorativo — de vez en cuando el bridge nativo no
-// tiene el módulo listo justo tras un reload y truena una promesa sin
-// atrapar (pantalla roja). No debe romper la interacción por eso.
-function safeHaptic(trigger: () => Promise<void>) {
-  trigger().catch(() => {});
 }
 
 // Borrador local por serie: se edita en cada tecla, pero solo se persiste en

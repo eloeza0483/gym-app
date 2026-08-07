@@ -14,35 +14,39 @@ Expo SDK 57 (React Native 0.86) + NativeWind v4 + MMKV. **Sin backend: todo loca
 
 **Student** — Home con la siguiente rutina de la cola, Workout Mode completo (registro serie por serie, descanso, animaciones, haptics), biblioteca de ejercicios de solo lectura, navegación nativa de 3 pestañas (Inicio/Progreso/Perfil), Perfil editable. **Progreso es un stub.**
 
+**Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 11 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). Las pantallas **todavía no los usan**: eso es el Paso 15.
+
 **Tests** — 33 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
 
 ---
 
 ## 🎯 Qué sigue
 
-### Paso 14 — Fundación del sistema de diseño (en curso)
-
-Primera mitad cerrada el 2026-08-07 y commiteada. **Falta 14.4: los primitivos de UI.**
+### Paso 14 — Fundación del sistema de diseño (cerrado 2026-08-07)
 
 Lo motivó este diagnóstico: el repo **no tenía ni un solo componente de UI reutilizable**. Todo inline → el header "Cancelar/título/Guardar" copiado **7 veces**, la tarjeta `bg-ink-900 border border-ink-800` **19 veces** con 4 radios y 6 paddings distintos, el botón primario con **3 geometrías**, y **5 implementaciones** del mismo empty state. Sin arreglar eso, cada cambio visual hay que hacerlo en N lugares.
 
-**Ya hecho:**
 - **14.1 Tokens** — `src/theme/tokens.ts` como fuente única de los ~60 hex que NativeWind no puede estilar, con alias semánticos. `src/theme/nativeTabs.ts` deduplica el tema de las dos barras.
 - **14.2 Limpieza** — 12 archivos muertos del template de Expo borrados, junto con el segundo sistema de color paralelo de `constants/theme.ts`.
 - **14.3 Tipografía** — Inter embebida nativamente, 4 pesos, con las ~130 clases `font-*` existentes intactas.
+- **14.4 Primitivos** — 11 componentes en `src/components/ui/`, con barril en `index.ts`. `safeHaptic` extraído a `src/utils/haptics.ts` junto a atajos por intención (`haptics.selection/medium/success…`).
 - **14.5 Arreglos** — `gap-*` en vez de `space-x/y-*` (que no funcionan), `GestureHandlerRootView` en la raíz, `TAB_BAR_CLEARANCE` compartido, tab bar dark-only.
 
-**Pendiente — 14.4:** crear `PressableScale`, `Button`, `Screen`, `ScreenHeader`, `Card`, `Pill`, `EmptyState`, `SearchBar`, `SectionLabel`, `Skeleton`, `ExerciseThumb` en `src/components/ui/`. Extraer `safeHaptic` de `active.tsx` a `src/utils/haptics.ts`.
+### 🎯 Paso 15 — migrar las 15 pantallas a los primitivos (siguiente)
 
-### Después del 14
+*Es el paso donde el cambio visual se vuelve evidente.* Los primitivos existen pero **ninguna pantalla los usa todavía**, así que hoy no se renderizan en ningún lado.
 
-- **Paso 15** — migrar las 15 pantallas existentes a los primitivos. *Es el paso donde el cambio visual se vuelve evidente.*
+**Empezar por `(student)/exercises/library.tsx`** — es la pantalla más chica que toca 5 primitivos a la vez (`Screen`, `ScreenHeader` variante `stacked`, `SearchBar`, `Card`, `EmptyState`) y de paso arregla el vacío que le falta (búsqueda sin resultados = pantalla en blanco). Sirve como verificación en simulador de que el sistema renderiza bien antes de tocar las otras 14. Ojo con `PressableScale`: su `cssInterop` sobre el `AnimatedPressable` es lo único del paso 14 que ningún test cubre — si el `className` de un `Button` no pinta nada, la causa está ahí.
+
+Orden sugerido después: resto del alumno → coach → `index.tsx` de arranque. `workout/active.tsx` (1200+ líneas) se migra **al final y parcialmente** — solo header, botones y tarjetas; su lógica de animación es la referencia del sistema, no algo a reescribir.
+
+### Después del 15
 - **Paso 16** — patrones móviles: bottom sheets (vía `formSheet` de expo-router, sin dependencia nueva), swipe en listas (`ReanimatedSwipeable`, ya instalado), skeletons y pull-to-refresh.
 - **Paso 17** — Progreso del alumno real (historial + PRs). Los datos ya existen en MMKV y `getPreviousPerformanceForExercise` ya sabe leerlos; el trabajo es agregación + visualización.
 - **Paso 18** — Dashboard del Coach.
 - **Paso 19** — Ajustes del Coach (`ProfessionalProfile` editable).
 
-Plan detallado de los pasos 14-19: `~/.claude/plans/vectorized-stargazing-kernighan.md`
+Plan detallado de los pasos 15-19: `~/.claude/plans/vectorized-stargazing-kernighan.md`
 
 ### Backlog sin romper en pasos
 

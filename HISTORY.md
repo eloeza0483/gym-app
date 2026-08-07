@@ -21,6 +21,7 @@ Si vas a tocar… | Lee estas secciones
 `(coach)/programs/assign.tsx` | [Asignación de Programa](#asignación-de-programa-coach)
 `(coach)/templates/create.tsx` | [Módulo de Plantillas](#módulo-de-plantillas-coach), [Tests](#tests-unitarios)
 Colores, fuentes, `src/theme/*` | [Sistema de diseño](#sistema-de-diseño-paso-14)
+`components/ui/*` (los primitivos) | [Primitivos de UI](#primitivos-de-ui-144) — **cada default salió de contar cuál se repetía más; cambiarlo cambia la app entera**
 Esquema de datos / API | [Diseño de datos y backend](#diseño-de-datos-y-backend-especificación)
 
 ---
@@ -159,6 +160,22 @@ Paso 3 (2026-08-02). Ambas barras migradas a `expo-router/unstable-native-tabs`.
 - **12 archivos muertos del template de `create-expo-app`** borrados (`hint-row`, `collapsible`, `app-tabs`, `themed-text/view`, `use-theme`…). Eran un ciclo cerrado de imports sin ningún consumidor real.
 - **Inter embebida**, con un plugin de Tailwind que redefine las utilidades `font-*` porque los TTF estáticos de Inter **no comparten familia interna** (`600` es `Inter SemiBold`, `900` es `Inter Black`) — sin eso, `font-black` cae a Bold en silencio. Escala cerrada en 4 pesos por decisión de producto.
 - `space-x-*`/`space-y-*` **no hacen nada en NativeWind v4** — usar `gap-*`.
+
+### Primitivos de UI (14.4)
+
+11 componentes en `src/components/ui/`, más `src/utils/haptics.ts`. Decisiones que no se deducen del código:
+
+- **Cada primitivo se extrajo eligiendo una variante canónica de las que ya existían, no inventando una nueva.** Si un valor te parece arbitrario (`p-5` en `Card`, `py-4 rounded-2xl` en `Button md`), es el que más se repetía en las pantallas. Cambiarlo cambia la app entera.
+- **`Button` colapsó las 3 geometrías a 2.** `py-3.5 rounded-2xl` (la intermedia) se fusionó en `md`. Se conserva el glow `shadow-lg shadow-brand-500/20` del CTA original.
+- **`Card` bajó de 4 radios y 6 paddings a 3 y 4.** `padding="none"` existe solo para tarjetas que manejan su propio scroll interno.
+- **`className` en un primitivo es para layout externo, no para repintarlo.** NativeWind resuelve conflictos por orden en la hoja de estilos, no por orden en el atributo: pisar `p-5` con `p-8` da un resultado que no controlas. Si falta una variante, se agrega al primitivo.
+- **`PressableScale` usa `cssInterop` a mano.** `Animated.createAnimatedComponent(Pressable)` produce un componente que NativeWind no conoce; sin ese registro el `className` llega como string crudo y **no se aplica ningún estilo, en silencio**. Es el único punto del Paso 14 sin cobertura de tests.
+- **El haptic de `PressableScale` va en `onPressIn`, no en `onPress`** — se siente inmediato y sobrevive a que el usuario arrastre el dedo fuera y cancele.
+- **`Card` presiona al 0.98 y no al 0.96** de `PressableScale`: en un bloque ancho el encogimiento estándar se ve exagerado.
+- **`Skeleton` es pulso de opacidad, no shimmer con gradiente.** Sobre negro puro un gradiente barriendo casi no se distingue, y evita meter `expo-linear-gradient`. Se dimensiona por props numéricas, no por `className`: su tamaño depende del contenido que reemplaza, no de la escala de Tailwind.
+- **`ExerciseThumb` recibe `size` numérico y calcula el radio.** Las 4 copias previas duplicaban el tamaño en `className` **y** en `style` (`w-24 h-24` + `{ width: 96 }`), dos números a mantener sincronizados a mano.
+- **`Screen` deja `bottom` fuera de `edges` por defecto.** Con tabs, la barra nativa ya ocupa esa zona y respetarla dos veces deja un hueco. `workout/active.tsx` sí necesita pasarlo explícito (ver su sección).
+- **`safeHaptic` salió de `active.tsx` a `src/utils/haptics.ts`** junto a atajos por intención (`haptics.selection/light/medium/success/warning/error`), todos envueltos. El comentario sobre la condición de carrera no determinista del bridge nativo se movió con él.
 
 ---
 
