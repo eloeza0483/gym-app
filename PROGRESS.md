@@ -14,7 +14,7 @@ Expo SDK 57 (React Native 0.86) + NativeWind v4 + MMKV. **Sin backend: todo loca
 
 **Student** — Home con la siguiente rutina de la cola, Workout Mode completo (registro serie por serie, descanso, animaciones, haptics), biblioteca de ejercicios de solo lectura, navegación nativa de 3 pestañas (Inicio/Progreso/Perfil), Perfil editable. **Progreso es un stub.**
 
-**Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 13 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). **Paso 15 cerrado (2026-08-07):** las 15 pantallas migradas a primitivos.
+**Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 13 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). **Paso 15 cerrado (2026-08-07):** las 15 pantallas migradas a primitivos. **Paso 16 cerrado (2026-08-07):** bottom sheets nativos, swipe-to-action y skeletons.
 
 **Tests** — 33 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
 
@@ -62,8 +62,14 @@ Dos botones se dejaron **fuera** del sistema a propósito, mismo criterio que el
 
 **Cierre — `index.tsx` de arranque y `workout/active.tsx` (parcial).** `index.tsx`: los tres emojis (🏋️‍♂️/⚡/📈) pasaron a `SymbolView`, las dos tarjetas de beneficio a `Card`, y los dos CTA a `Button` (`primary`/`secondary`). `workout/active.tsx` (1200+ líneas) se migró **solo en header, botones y tarjetas**, tal como estaba planeado — su lógica de animación no se tocó. Detalle de qué se migró y qué se dejó fuera a propósito (el círculo de completar serie, el accesorio de teclado) en `HISTORY.md` → *Workout Mode*.
 
-### Después del 15
-- **Paso 16** — patrones móviles: bottom sheets (vía `formSheet` de expo-router, sin dependencia nueva), swipe en listas (`ReanimatedSwipeable`, ya instalado), skeletons y pull-to-refresh.
+### Paso 16 — patrones móviles (cerrado 2026-08-07)
+
+- **Bottom sheets.** Los dos `Modal presentationStyle="pageSheet"` (catálogo de ejercicios en `templates/create.tsx`, selector de plantillas en `programs/assign.tsx`) pasaron a rutas del Stack de `(coach)` (`templates/exercise-picker.tsx`, `programs/template-picker.tsx`) con `presentation: "formSheet"` + `sheetAllowedDetents` — drag y snap points nativos reales, primer uso de `formSheet` en el repo. Como expo-router no tiene forma de devolver datos de una ruta hija a la padre, el estado en edición (`selectedExercises`/`queue`) se sincroniza vía una key MMKV "borrador" (`template_draft_exercises`, `program_draft_queue`): la pantalla padre la limpia al montar (lazy initializer), la escribe antes de abrir el sheet, y la relee en `useFocusEffect` al volver — cubre tanto "Listo" como el gesto nativo de arrastrar hacia abajo. Detalle en `HISTORY.md` → *Módulo de Plantillas* y *Asignación de Programa*.
+- **Swipe-to-action**, primitivo nuevo `SwipeableRow` (`src/components/ui/SwipeableRow.tsx`) sobre `react-native-gesture-handler/ReanimatedSwipeable` (**no** el `Swipeable` clásico exportado por el índice del paquete). Tres usos: borrar plantilla en `templates/index.tsx` (nuevo, con confirmación), pausar/reactivar alumno en `students.tsx` (**reemplaza** el botón fijo que había en la tarjeta), quitar rutina de la cola en `programs/assign.tsx` (**coexiste** con `ReorderControls`, que se dejó intacto por ser compartido con `templates/create.tsx`).
+- **Skeletons**, primitivo nuevo `SkeletonCard` sobre `Skeleton` (ya existía, sin usar hasta ahora). Cubre el parpadeo real de un frame entre el mount y el `useFocusEffect` que lee MMKV, en `home.tsx`, `students.tsx` y `templates/index.tsx`.
+- **Recorte de alcance explícito: sin `RefreshControl`.** Las lecturas de MMKV son 100% síncronas — no hay ningún dato real que un "pull to refresh" pudiera traer sin que ya lo haga el `useFocusEffect` existente. Se revisita si algún día existe backend/sync real.
+
+### Después del 16
 - **Paso 17** — Progreso del alumno real (historial + PRs). Los datos ya existen en MMKV y `getPreviousPerformanceForExercise` ya sabe leerlos; el trabajo es agregación + visualización.
 - **Paso 18** — Dashboard del Coach.
 - **Paso 19** — Ajustes del Coach (`ProfessionalProfile` editable).

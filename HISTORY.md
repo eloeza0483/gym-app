@@ -12,6 +12,8 @@
 
 Si vas a tocar… | Lee estas secciones
 ---|---
+`components/ui/SwipeableRow.tsx`, `SkeletonCard.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16)
+`(coach)/templates/exercise-picker.tsx`, `programs/template-picker.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16) — el borrador MMKV que los sincroniza con su pantalla padre
 `(student)/workout/active.tsx` | [Workout Mode](#workout-mode-studentworkoutactivetsx) — **la más importante, hay 5 decisiones de producto que revertirías sin querer**
 `(student)/(tabs)/home.tsx` | [Home del Alumno](#home-del-alumno), [Workout Mode](#workout-mode-studentworkoutactivetsx)
 `(student)/(tabs)/profile.tsx` | [Perfil del Alumno](#perfil-del-alumno)
@@ -129,6 +131,8 @@ Paso 1 (2026-08-06). `(coach)/(tabs)/students.tsx`.
 
 **Migrada a primitivos en el Paso 15 (2026-08-07).** `getStatusPillClasses` y `getStatusActionConfig` (los dos helpers de estilo, no la lógica) se borraron: sus tres estados mapean 1:1 a las variantes canónicas de `Pill` (`danger`/`brand`/`warning`) y `Button` (`primary`/`destructive`/`secondary`) — quedaron como `getStatusPill`/`getStatusAction`, que devuelven solo `{ variant, label }`.
 
+**Paso 16 (2026-08-07):** el botón de pausar/reactivar **se quitó de la tarjeta** — la acción se revela con swipe (`SwipeableRow`). `getStatusAction` devuelve `tone` (`SwipeableRowTone`) en vez de `variant` de `Button`. Detalle en [Patrones móviles (Paso 16)](#patrones-móviles-paso-16).
+
 ---
 
 ## Asignación de Programa (Coach)
@@ -140,6 +144,8 @@ Paso 1.5 (2026-08-02). `(coach)/programs/assign.tsx`.
 - `professional_id: "coach-1"` sigue hardcodeado (placeholder hasta que exista auth real).
 
 **Migrada a primitivos en el Paso 15 (2026-08-07).** El bloque chevron-arriba/abajo/basura de la cola salió a `ReorderControls` (ver [Primitivos de UI](#primitivos-de-ui-144)), compartido con `templates/create.tsx`.
+
+**Paso 16 (2026-08-07):** el selector de plantillas pasó de `Modal` a la ruta `programs/template-picker.tsx` (`formSheet`), sincronizada por un borrador en MMKV (`program_draft_queue`). La cola además ganó swipe-to-remove (`SwipeableRow`), que **coexiste** con `ReorderControls` en vez de reemplazarlo. Detalle en [Patrones móviles (Paso 16)](#patrones-móviles-paso-16).
 
 ---
 
@@ -153,6 +159,8 @@ Paso 3 del bloque inicial. `(coach)/templates/create.tsx`.
 - Los chips de categoría y el bloque chevron-arriba/abajo/basura salieron a `Chip` y `ReorderControls` (ver [Primitivos de UI](#primitivos-de-ui-144)) — ambos estaban duplicados palabra por palabra con `exercises/library.tsx` y `programs/assign.tsx` respectivamente.
 - **Recorte de alcance:** el catálogo de ejercicios del modal ya no distingue "ya agregado" por fondo de tarjeta (antes `bg-ink-900/40` + `border-ink-800/60`) — pisar el fondo/borde propios de `Card` por `className` cae en el mismo problema de orden-de-cascada de NativeWind que documenta `PressableScale`. El indicador queda solo en el ícono (check vs. "+").
 - El botón "Añadir Serie" y el "Listo" en pastilla de los modales de buscador (acá y en `programs/assign.tsx`) se dejaron **fuera** de `Button` a propósito — ninguna de sus 4 variantes reproduce esa combinación de color/forma sin cambiar el diseño original (mismo criterio que el logout de `profile.tsx`).
+
+**Paso 16 (2026-08-07):** el buscador de ejercicios pasó de `Modal` a la ruta `templates/exercise-picker.tsx` (`formSheet`), sincronizada por un borrador en MMKV (`template_draft_exercises`) — ver [Patrones móviles (Paso 16)](#patrones-móviles-paso-16) para el porqué de ese canal. El "Listo" en pastilla y el ícono de check/"+" del modal se movieron tal cual a la nueva ruta, sin cambios visuales.
 
 ---
 
@@ -198,6 +206,42 @@ Paso 3 (2026-08-02). Ambas barras migradas a `expo-router/unstable-native-tabs`.
 - **`Screen` deja `bottom` fuera de `edges` por defecto.** Con tabs, la barra nativa ya ocupa esa zona y respetarla dos veces deja un hueco. `workout/active.tsx` sí necesita pasarlo explícito (ver su sección).
 - **`safeHaptic` salió de `active.tsx` a `src/utils/haptics.ts`** junto a atajos por intención (`haptics.selection/light/medium/success/warning/error`), todos envueltos. El comentario sobre la condición de carrera no determinista del bridge nativo se movió con él.
 - **`Chip` y `ReorderControls`, agregados en el Paso 15 (2026-08-07), no en el 14.4 original.** Se detectaron al migrar pantallas, no al inventariar de entrada — misma filosofía que el resto: se extrajo la variante que ya existía, no una nueva. `Chip` viene de `exercises/library.tsx` + `templates/create.tsx` (categorías); `ReorderControls` de `programs/assign.tsx` + `templates/create.tsx` (chevron-arriba/abajo/basura). Si aparece un tercer lugar con el mismo bloque, es candidato a primitivo — ese es el patrón para detectarlos.
+
+---
+
+## Patrones móviles (Paso 16)
+
+2026-08-07. Primer paso que no migra pantallas existentes sino que agrega comportamiento nuevo.
+
+### Bottom sheets vía `formSheet`
+
+`templates/create.tsx` y `programs/assign.tsx` tenían cada uno un `<Modal presentationStyle="pageSheet">` inline (buscador de ejercicios y selector de plantillas). Pasaron a rutas propias del Stack de `(coach)` — `templates/exercise-picker.tsx` y `programs/template-picker.tsx` — registradas con `presentation: "formSheet"` + `sheetAllowedDetents: [0.5, 0.92]` en `(coach)/_layout.tsx`. Primer uso de `formSheet` en el repo: da drag-to-dismiss y snap points nativos que un `Modal` normal no tiene.
+
+**El problema que resolver no era visual, era de estado.** El `Modal` inline compartía `selectedExercises`/`queue` con su pantalla por ser el mismo componente. Una ruta de Stack es un componente separado, y expo-router **no tiene un canal para devolver datos al hacer `router.back()`** (no hay callback por parámetro, ni promesa en `push`). La solución, consistente con el resto del repo (`localStore` como canal universal, patrón ya usado por `assign.tsx` para recargar `templates` en cada foco):
+
+- Una key MMKV "borrador" por flujo (`template_draft_exercises`, `program_draft_queue`).
+- La pantalla padre la **limpia a `[]` en un lazy initializer de `useState`** (no en un `useEffect` separado — evita depender del orden entre `useEffect` y `useFocusEffect` para no arrastrar restos de una sesión abandonada).
+- Al abrir el sheet, la pantalla padre **escribe su estado actual completo** a la key antes de navegar.
+- El sheet lee esa key para su estado inicial, y en cada tap escribe a MMKV **y** a su estado local en el mismo handler (mismo patrón que `persistRelations` en `students.tsx`).
+- La pantalla padre relee la key en su `useFocusEffect` de siempre. Esto cubre gratis el cierre por gesto nativo (arrastrar el sheet hacia abajo), no solo el botón "Listo" — ambos disparan el mismo evento de foco.
+
+Si algún día se necesita un tercer sheet con este mismo problema, es candidato a extraer el patrón a un hook (`useDraftMMKV(key)`), pero con dos usos no se justificaba todavía.
+
+### Swipe-to-action — `SwipeableRow`
+
+`src/components/ui/SwipeableRow.tsx`. Usa `import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable"` — **no** `import { Swipeable } from "react-native-gesture-handler"`, que es la versión clásica basada en `Animated` (no Reanimated) y no está pensada para este proyecto. `ReanimatedSwipeable` no está re-exportado en el índice del paquete, solo vía ese subpath.
+
+Tres usos, cada uno con una decisión distinta de si el swipe reemplaza o coexiste con lo que ya había:
+
+- **`templates/index.tsx` — borrar plantilla.** No existía ninguna forma de borrar una plantilla antes de este paso. `handleDeleteTemplate` filtra el array y reescribe `routine_templates`. Con `confirm` (Alert.alert) porque es destructivo y nuevo. **No se limpia** la referencia en `student_programs`/`program_days` si algún alumno tenía esa plantilla asignada — no hace falta, `home.tsx` ya trata `template` no encontrado como "sin rutina" (línea `if (!template) { setNextRoutine(null); ... }`), no hay estado inconsistente que arreglar.
+- **`students.tsx` — pausar/reactivar.** **Reemplazó** el `Button` fijo que vivía en la tarjeta (`getStatusAction` pasó de devolver una `ButtonVariant` a un `SwipeableRowTone`: `primary→brand`, `destructive→danger`, `secondary→neutral`). Sin `confirm`, igual que el botón que reemplaza. Se sacó el botón para no duplicar la acción dos veces en la misma tarjeta — a diferencia de los otros dos casos, aquí sí había una superficie visible que quitar.
+- **`programs/assign.tsx` — quitar rutina de la cola.** **Coexiste** con `ReorderControls` (que ya traía su propio ícono de basura) a propósito: `ReorderControls` es compartido con `templates/create.tsx` (lista de ejercicios de una plantilla), que está fuera del alcance de este paso — cambiarlo ahí habría sido un efecto secundario no pedido.
+
+### Skeletons — `SkeletonCard`, sin `RefreshControl`
+
+`src/components/ui/SkeletonCard.tsx` compone el primitivo `Skeleton` (del Paso 14.4, sin usar hasta este paso) en una tarjeta de 3 barras, repetible por `count`. Se agregó `isLoading` (arranca en `true`, se apaga al final de cada `useFocusEffect`, cubriendo también los `return` tempranos) en `home.tsx`, `students.tsx` y `templates/index.tsx` — reemplaza el parpadeo real de un frame entre el mount y la primera lectura de MMKV.
+
+**`RefreshControl` se dejó fuera a propósito.** Las lecturas de MMKV son 100% síncronas (verificado: cero `async`/`await`/`Promise` en `localStore.ts`, `workoutSession.ts`, `studentProfile.ts`) y no hay backend ni sync entre dispositivos — no existe ningún dato que un "pull to refresh" pudiera traer que el `useFocusEffect` ya existente no traiga solo al volver a la pantalla. Agregarlo habría sido simular una acción sin nada real detrás. Se revisita si algún día existe ese escenario.
 
 ---
 
