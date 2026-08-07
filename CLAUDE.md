@@ -4,6 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
+## Project docs — read these, in this order
+
+- **`PROGRESS.md`** — where the project stands and what's next. Short by design; read it at the start of a session.
+- **`HISTORY.md`** — **required reading before you modify any screen or module that already exists.** It records product decisions, explicit scope cuts, and hard-won bug fixes that are *not* inferable from the code. Several are things a reasonable person would "fix" and thereby undo on purpose-built behavior — e.g. you cannot add an exercise mid-workout, there is no free manual "next" arrow, and only `is_extra` sets are deletable. It is indexed by module at the top: look up the file you're about to touch and read only that section, not the whole file.
+- `ARCHITECTURE.md` — data-flow and offline-first scoping decisions.
+- `SPECIFICATION.md` — SQL schema and REST API contracts (designed, not yet implemented).
+
+When you finish a step, put the *state* in `PROGRESS.md` and the *why* in `HISTORY.md`. Don't let `PROGRESS.md` accumulate history — it grew to ~3,900 tokens of mostly-completed work once, with a duplicated step listed as both done and pending, which is how a session ends up rebuilding something that already exists.
+
 ## Commands
 
 ```bash
