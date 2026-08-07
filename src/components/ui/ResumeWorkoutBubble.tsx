@@ -88,7 +88,7 @@ export function ResumeWorkoutBubble() {
           <Text className="text-white text-base font-bold mt-0.5" numberOfLines={1}>
             {incompleteSession.name}
           </Text>
-          <Text className="text-neutral-500 text-xs mt-0.5">Toca para continuar</Text>
+          <Text className="text-neutral-500 text-xs mt-0.5 font-normal">Toca para continuar</Text>
         </View>
 
         <View className="w-10 h-10 rounded-full bg-brand-500 justify-center items-center ml-2">

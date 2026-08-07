@@ -197,7 +197,7 @@ export default function CreateTemplateScreen() {
               <View className="bg-ink-900/50 border border-dashed border-ink-800 rounded-2xl p-8 items-center mb-6">
                 <SymbolView name="plus.circle.fill" tintColor={colors.brand} size={40} />
                 <Text className="text-white font-bold text-sm mt-3">Sin ejercicios agregados</Text>
-                <Text className="text-neutral-500 text-xs text-center mt-1">
+                <Text className="text-neutral-500 text-xs text-center mt-1 font-normal">
                   Toca el botón "+ Agregar Ejercicios" para abrir el buscador.
                 </Text>
               </View>
@@ -489,8 +489,8 @@ export default function CreateTemplateScreen() {
                         <Text className="text-[10px] text-brand-400 font-bold uppercase">
                           {ex.body_part}
                         </Text>
-                        <Text className="text-[10px] text-neutral-500">•</Text>
-                        <Text className="text-[10px] text-neutral-400">{ex.equipment}</Text>
+                        <Text className="text-[10px] text-neutral-500 font-normal">•</Text>
+                        <Text className="text-[10px] text-neutral-400 font-normal">{ex.equipment}</Text>
                       </View>
                     </View>
 

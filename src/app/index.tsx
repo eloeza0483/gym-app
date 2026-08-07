@@ -20,7 +20,7 @@ export default function HomeScreen() {
           <Text className="text-3xl font-black text-white tracking-tight">
             GYM<Text className="text-brand-400">TRACK</Text>
           </Text>
-          <Text className="text-neutral-400 text-center mt-2 text-sm max-w-[280px]">
+          <Text className="text-neutral-400 text-center mt-2 text-sm max-w-[280px] font-normal">
             Registra tus series, progresa con tu coach y supera tus récords
             personales.
           </Text>
@@ -34,7 +34,7 @@ export default function HomeScreen() {
               <Text className="text-white font-bold text-sm">
                 Offline-First
               </Text>
-              <Text className="text-neutral-400 text-xs">
+              <Text className="text-neutral-400 text-xs font-normal">
                 Entrena en cualquier sótano. Tus datos se guardan al instante.
               </Text>
             </View>
@@ -46,7 +46,7 @@ export default function HomeScreen() {
               <Text className="text-white font-bold text-sm">
                 Sobrecarga Progresiva
               </Text>
-              <Text className="text-neutral-400 text-xs">
+              <Text className="text-neutral-400 text-xs font-normal">
                 Mira tu historial de cargas de la semana pasada mientras
                 entrenas.
               </Text>

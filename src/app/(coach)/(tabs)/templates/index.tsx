@@ -42,7 +42,7 @@ export default function CoachTemplatesScreen() {
         <View className="flex-row justify-between items-center mb-6">
           <View>
             <Text className="text-3xl font-black text-white">Plantillas</Text>
-            <Text className="text-neutral-400 text-xs mt-1">
+            <Text className="text-neutral-400 text-xs mt-1 font-normal">
               Biblioteca de rutinas reutilizables
             </Text>
           </View>
@@ -65,7 +65,7 @@ export default function CoachTemplatesScreen() {
             <Text className="text-xl font-bold text-white text-center">
               No tienes plantillas creadas
             </Text>
-            <Text className="text-neutral-400 text-center text-sm mt-2 mb-8 px-8">
+            <Text className="text-neutral-400 text-center text-sm mt-2 mb-8 px-8 font-normal">
               Crea bloques de entrenamiento base (ej: Push, Pull, Legs) para asignarlos rápidamente a tus alumnos.
             </Text>
             <TouchableOpacity
@@ -94,7 +94,7 @@ export default function CoachTemplatesScreen() {
                       {item.name}
                     </Text>
                     {item.description ? (
-                      <Text className="text-neutral-400 text-xs mt-1 leading-relaxed">
+                      <Text className="text-neutral-400 text-xs mt-1 leading-relaxed font-normal">
                         {item.description}
                       </Text>
                     ) : null}
@@ -115,7 +115,7 @@ export default function CoachTemplatesScreen() {
                     </Text>
                   ))}
                   {item.exercises.length > 3 ? (
-                    <Text className="text-neutral-500 text-[10px] mt-2 italic pl-2">
+                    <Text className="text-neutral-500 text-[10px] mt-2 italic pl-2 font-normal">
                       Y {item.exercises.length - 3} más...
                     </Text>
                   ) : null}

@@ -196,7 +196,7 @@ export default function CoachStudentsScreen() {
       <SafeAreaView className="flex-1 px-6 pt-4" edges={["top", "left", "right"]}>
         <View className="mb-6">
           <Text className="text-3xl font-black text-white">Mis Alumnos</Text>
-          <Text className="text-neutral-400 text-xs mt-1">
+          <Text className="text-neutral-400 text-xs mt-1 font-normal">
             {STUDENTS_ROSTER.length} alumnos vinculados
           </Text>
         </View>
@@ -243,7 +243,7 @@ export default function CoachStudentsScreen() {
                   </View>
                   <View className="flex-1 pr-2">
                     <Text className="text-base font-bold text-white">{student.name}</Text>
-                    <Text className="text-neutral-500 text-[11px] mt-0.5" numberOfLines={1}>
+                    <Text className="text-neutral-500 text-[11px] mt-0.5 font-normal" numberOfLines={1}>
                       {student.email}
                     </Text>
                   </View>
@@ -264,7 +264,7 @@ export default function CoachStudentsScreen() {
                               </Text>
                             </View>
                             <View className="flex-row items-center">
-                              <Text className="text-neutral-500 text-[11px] mr-2">
+                              <Text className="text-neutral-500 text-[11px] mr-2 font-normal">
                                 Auto-Progresión
                               </Text>
                               <Switch
@@ -320,7 +320,7 @@ export default function CoachStudentsScreen() {
                     </>
                   ) : (
                     <>
-                      <Text className="text-neutral-500 text-xs">
+                      <Text className="text-neutral-500 text-xs font-normal">
                         Sin programa asignado
                       </Text>
                       <TouchableOpacity

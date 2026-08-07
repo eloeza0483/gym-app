@@ -69,14 +69,14 @@ export default function ExerciseDetailScreen() {
               <Text className="text-xs font-bold text-neutral-500 uppercase tracking-widest mb-2">
                 Instrucciones
               </Text>
-              <Text className="text-neutral-300 text-sm leading-6">
+              <Text className="text-neutral-300 text-sm leading-6 font-normal">
                 {exercise.instructions ?? "Sin instrucciones disponibles todavía."}
               </Text>
             </View>
           </ScrollView>
         ) : (
           <View className="flex-1 items-center justify-center px-6">
-            <Text className="text-neutral-500 text-sm text-center">
+            <Text className="text-neutral-500 text-sm text-center font-normal">
               Ejercicio no encontrado.
             </Text>
           </View>

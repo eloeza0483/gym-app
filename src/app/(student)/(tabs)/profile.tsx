@@ -137,7 +137,7 @@ export default function StudentProfileScreen() {
             <Text className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-2">
               Correo
             </Text>
-            <Text className="text-neutral-400 text-sm">{email}</Text>
+            <Text className="text-neutral-400 text-sm font-normal">{email}</Text>
           </View>
 
           {/* Cerrar sesión */}

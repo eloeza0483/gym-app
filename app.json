@@ -43,6 +43,42 @@
         {
           "photosPermission": "Necesitamos acceso a tus fotos para que elijas tu foto de perfil."
         }
+      ],
+      [
+        "expo-font",
+        {
+          "ios": {
+            "fonts": [
+              "./assets/fonts/Inter_400Regular.ttf",
+              "./assets/fonts/Inter_600SemiBold.ttf",
+              "./assets/fonts/Inter_700Bold.ttf",
+              "./assets/fonts/Inter_900Black.ttf"
+            ]
+          },
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Inter",
+                "fontDefinitions": [
+                  { "path": "./assets/fonts/Inter_400Regular.ttf", "weight": 400 },
+                  { "path": "./assets/fonts/Inter_700Bold.ttf", "weight": 700 }
+                ]
+              },
+              {
+                "fontFamily": "Inter SemiBold",
+                "fontDefinitions": [
+                  { "path": "./assets/fonts/Inter_600SemiBold.ttf", "weight": 400 }
+                ]
+              },
+              {
+                "fontFamily": "Inter Black",
+                "fontDefinitions": [
+                  { "path": "./assets/fonts/Inter_900Black.ttf", "weight": 400 }
+                ]
+              }
+            ]
+          }
+        }
       ]
     ],
     "experiments": {

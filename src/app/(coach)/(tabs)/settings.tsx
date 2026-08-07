@@ -18,7 +18,7 @@ export default function CoachSettingsScreen() {
         <Text className="text-2xl font-black text-white mt-4 text-center">
           Ajustes del Coach
         </Text>
-        <Text className="text-neutral-400 text-center mt-2 text-sm max-w-[280px]">
+        <Text className="text-neutral-400 text-center mt-2 text-sm max-w-[280px] font-normal">
           Configura tus datos profesionales y edita las opciones del perfil.
         </Text>
 

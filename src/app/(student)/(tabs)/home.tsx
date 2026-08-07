@@ -151,7 +151,7 @@ export default function StudentHomeScreen() {
               <Text className="text-2xl font-black text-white mb-1">
                 {nextRoutine.template.name}
               </Text>
-              <Text className="text-neutral-400 text-sm mb-6">
+              <Text className="text-neutral-400 text-sm mb-6 font-normal">
                 {nextRoutine.template.exercises?.length ?? 0}{" "}
                 {(nextRoutine.template.exercises?.length ?? 0) === 1
                   ? "ejercicio"
@@ -178,7 +178,7 @@ export default function StudentHomeScreen() {
                     >
                       {ex.name}
                     </Text>
-                    <Text className="text-neutral-500 text-xs">
+                    <Text className="text-neutral-500 text-xs font-normal">
                       {ex.sets?.length || ex.target_sets || 0} series
                     </Text>
                   </View>
@@ -208,7 +208,7 @@ export default function StudentHomeScreen() {
                   ? "Tu programa aún no tiene rutinas"
                   : "Aún no tienes un programa asignado"}
               </Text>
-              <Text className="text-neutral-500 text-xs text-center mt-2 max-w-[240px]">
+              <Text className="text-neutral-500 text-xs text-center mt-2 max-w-[240px] font-normal">
                 Pídele a tu coach que te asigne una rutina para empezar a
                 entrenar.
               </Text>

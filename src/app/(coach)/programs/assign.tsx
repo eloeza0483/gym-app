@@ -186,7 +186,7 @@ export default function AssignProgramScreen() {
             {/* Explicación del modelo de cola (evita que el coach lo confunda con días de la semana) */}
             <View className="flex-row items-start bg-ink-900/50 border border-ink-800/60 rounded-2xl p-3 mb-6">
               <SymbolView name="info.circle.fill" tintColor={colors.iconMuted} size={14} />
-              <Text className="text-neutral-400 text-[11px] leading-relaxed flex-1 ml-2">
+              <Text className="text-neutral-400 text-[11px] leading-relaxed flex-1 ml-2 font-normal">
                 El alumno siempre abre{" "}
                 <Text className="text-neutral-300 font-bold">la siguiente rutina</Text> de esta
                 cola, sin importar el día de la semana. Si falta un día, no se rompe el programa.
@@ -204,7 +204,7 @@ export default function AssignProgramScreen() {
               <View className="bg-ink-900/50 border border-dashed border-ink-800 rounded-2xl p-8 items-center mb-6">
                 <SymbolView name="list.bullet.rectangle" tintColor={colors.brand} size={40} />
                 <Text className="text-white font-bold text-sm mt-3">Cola vacía</Text>
-                <Text className="text-neutral-500 text-xs text-center mt-1">
+                <Text className="text-neutral-500 text-xs text-center mt-1 font-normal">
                   Agrega las rutinas que este alumno repetirá en orden.
                 </Text>
               </View>
@@ -226,7 +226,7 @@ export default function AssignProgramScreen() {
                     <Text className="text-white font-bold text-sm" numberOfLines={1}>
                       {item.template_name}
                     </Text>
-                    <Text className="text-neutral-500 text-[11px] mt-0.5">
+                    <Text className="text-neutral-500 text-[11px] mt-0.5 font-normal">
                       {item.exercise_count}{" "}
                       {item.exercise_count === 1 ? "ejercicio" : "ejercicios"}
                     </Text>
@@ -324,7 +324,7 @@ export default function AssignProgramScreen() {
                   <Text className="text-white font-bold text-sm mt-3">
                     Aún no tienes plantillas
                   </Text>
-                  <Text className="text-neutral-500 text-xs text-center mt-1">
+                  <Text className="text-neutral-500 text-xs text-center mt-1 font-normal">
                     Crea una rutina en la pestaña Plantillas para poder asignarla.
                   </Text>
                 </View>
@@ -353,8 +353,8 @@ export default function AssignProgramScreen() {
                           </Text>
                           {timesInQueue > 0 ? (
                             <>
-                              <Text className="text-[10px] text-neutral-500 mx-2">•</Text>
-                              <Text className="text-[10px] text-neutral-400">
+                              <Text className="text-[10px] text-neutral-500 mx-2 font-normal">•</Text>
+                              <Text className="text-[10px] text-neutral-400 font-normal">
                                 {timesInQueue}x en la cola
                               </Text>
                             </>

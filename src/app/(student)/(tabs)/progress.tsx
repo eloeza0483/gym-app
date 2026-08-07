@@ -13,7 +13,7 @@ export default function ProgressScreen() {
         <Text className="text-white font-bold text-lg mt-4 text-center">
           Tu Progreso
         </Text>
-        <Text className="text-neutral-500 text-sm text-center mt-2 max-w-[260px]">
+        <Text className="text-neutral-500 text-sm text-center mt-2 max-w-[260px] font-normal">
           Aquí verás tu historial de cargas y tus récords personales próximamente.
         </Text>
       </SafeAreaView>

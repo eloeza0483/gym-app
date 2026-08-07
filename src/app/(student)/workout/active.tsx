@@ -49,6 +49,7 @@ import {
   updateSessionSet,
 } from "@/utils/workoutSession";
 import { colors, ink, setTypeColors } from "@/theme/tokens";
+import { InterFamily } from "@/theme/fonts";
 
 const DEFAULT_REST_SECONDS = 60;
 const REST_PRESETS = [30, 60, 90, 120];
@@ -749,7 +750,7 @@ export default function ActiveWorkoutScreen() {
               <Text className="text-white font-bold text-base mt-4 text-center">
                 Sin series en este entrenamiento
               </Text>
-              <Text className="text-neutral-500 text-xs text-center mt-2 max-w-[260px]">
+              <Text className="text-neutral-500 text-xs text-center mt-2 max-w-[260px] font-normal">
                 Esta rutina no tiene series cargadas. Consulta a tu coach.
               </Text>
             </View>
@@ -846,7 +847,7 @@ export default function ActiveWorkoutScreen() {
                         </Text>
                       </View>
                     )}
-                    <Text className="text-neutral-500 text-[11px] mt-1">
+                    <Text className="text-neutral-500 text-[11px] mt-1 font-normal">
                       Anterior: {formatPreviousSet(currentPrevious, currentTrackingType)}
                     </Text>
 
@@ -1101,7 +1102,7 @@ export default function ActiveWorkoutScreen() {
             <Text className="text-white font-black text-base mb-1 text-center">
               Tiempo de Descanso
             </Text>
-            <Text className="text-neutral-500 text-xs text-center mb-4">
+            <Text className="text-neutral-500 text-xs text-center mb-4 font-normal">
               Aplica a todas las series de este entrenamiento, en vez del que planeó tu coach.
             </Text>
             <View className="flex-row justify-center flex-wrap">
@@ -1221,12 +1222,14 @@ const styles = StyleSheet.create({
   historyStripLabel: {
     color: colors.textMuted,
     fontSize: 10,
-    fontWeight: "800",
+    fontFamily: InterFamily.base,
+    fontWeight: "700",
   },
   historyStripValue: {
     color: colors.textPrimary,
     fontSize: 13,
-    fontWeight: "800",
+    fontFamily: InterFamily.base,
+    fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
   setTypeBadge: {
@@ -1238,7 +1241,8 @@ const styles = StyleSheet.create({
   },
   setTypeBadgeText: {
     fontSize: 10,
-    fontWeight: "800",
+    fontFamily: InterFamily.base,
+    fontWeight: "700",
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
@@ -1255,6 +1259,7 @@ const styles = StyleSheet.create({
   keyboardAccessoryText: {
     color: colors.brand,
     fontSize: 15,
-    fontWeight: "800",
+    fontFamily: InterFamily.base,
+    fontWeight: "700",
   },
 });
