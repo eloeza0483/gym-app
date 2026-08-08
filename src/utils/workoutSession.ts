@@ -7,6 +7,7 @@ import {
   StudentProgram,
   WorkoutSession,
 } from "@/interfaces/workout";
+import { applyProgressionTargets, bumpProgressionAfterSession } from "./progression";
 
 // Busca una sesión sin terminar de este alumno (para retomarla en vez de
 // crear una duplicada si salió de la app a medio entrenamiento).
@@ -84,13 +85,24 @@ export function createWorkoutSession(
     });
   });
 
+  // Auto-progresión (Paso 20): escribe `planned_weight` en las series de
+  // trabajo según las reglas del coach para esta rutina. Es un no-op si el
+  // alumno no tiene el switch activo, no hay reglas, o nunca entrenó el
+  // ejercicio antes (sin historial no hay peso base del cual partir).
+  const targetedSets = applyProgressionTargets(
+    studentId,
+    template.id,
+    newSets,
+    new Map(newExercises.map((ex) => [ex.id, ex.exercise_id]))
+  );
+
   const existingSessions = localStore.getObject<WorkoutSession[]>("workout_sessions") || [];
   const existingExercises = localStore.getObject<SessionExercise[]>("session_exercises") || [];
   const existingSets = localStore.getObject<SessionSet[]>("session_sets") || [];
 
   localStore.set("workout_sessions", [...existingSessions, newSession]);
   localStore.set("session_exercises", [...existingExercises, ...newExercises]);
-  localStore.set("session_sets", [...existingSets, ...newSets]);
+  localStore.set("session_sets", [...existingSets, ...targetedSets]);
 
   return sessionId;
 }
@@ -108,6 +120,23 @@ export function finishWorkoutSession(sessionId: string): void {
     s.id === sessionId ? { ...s, completed_at: now, updated_at: now } : s
   );
   localStore.set("workout_sessions", updatedSessions);
+
+  // Auto-progresión (Paso 20): consumir el escalón de calendario de los
+  // ejercicios que sí se entrenaron. Va acá y no en createWorkoutSession a
+  // propósito — así descartar un entrenamiento a medias no quema la subida de
+  // la semana y discardWorkoutSession no necesita rollback.
+  const trainedExerciseIds = (
+    localStore.getObject<SessionExercise[]>("session_exercises") || []
+  )
+    .filter((ex) => ex.session_id === sessionId)
+    .map((ex) => ex.exercise_id);
+
+  bumpProgressionAfterSession(
+    session.student_id,
+    trainedExerciseIds,
+    session.started_at,
+    now
+  );
 
   const programs = localStore.getObject<StudentProgram[]>("student_programs") || [];
   const activeProgram = programs.find(

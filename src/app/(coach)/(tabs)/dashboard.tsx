@@ -81,6 +81,35 @@ export default function CoachDashboardScreen() {
             </PressableScale>
           </View>
 
+          {/* Solo aparece cuando hay algo que atender: una lista vacía de
+              "progresiones al tope" no le dice nada al coach, a diferencia de
+              "Necesitan Atención", donde el vacío SÍ es una buena noticia. */}
+          {stats.cappedProgressions.length > 0 && (
+            <>
+              <SectionLabel tone="brand">Progresiones al Límite</SectionLabel>
+              <Card padding="none" className="mt-3 mb-8">
+                {stats.cappedProgressions.map((progression, idx, arr) => (
+                  <View
+                    key={progression.ruleId}
+                    className={`px-4 py-3 ${
+                      idx !== arr.length - 1 ? "border-b border-ink-800" : ""
+                    }`}
+                  >
+                    <View className="flex-row items-center justify-between">
+                      <Text className="text-white text-sm font-semibold flex-1 pr-2" numberOfLines={1}>
+                        {progression.studentName}
+                      </Text>
+                      <Pill variant="warning" label={`Tope ${progression.cap} kg`} />
+                    </View>
+                    <Text className="text-neutral-500 text-[11px] mt-1 font-normal" numberOfLines={1}>
+                      {progression.exerciseName} · toca revisar la carga
+                    </Text>
+                  </View>
+                ))}
+              </Card>
+            </>
+          )}
+
           <SectionLabel tone="brand">Necesitan Atención</SectionLabel>
           {stats.needsAttention.length === 0 ? (
             <EmptyState

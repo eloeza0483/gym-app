@@ -74,15 +74,20 @@ function loadCompletedSessionAggregates(studentId: string): SessionAggregate[] {
   });
 }
 
-interface ExerciseSessionEntry {
+export interface ExerciseSessionEntry {
   sessionId: string;
   achievedAt: string;
   sets: SessionSet[];
 }
 
 // Sesiones (ascendente) en que el alumno hizo este ejercicio, con sus series
-// calificantes ya combinadas — base compartida de progresión de PRs y evolución.
-function getExerciseSessionEntries(studentId: string, exerciseId: string): ExerciseSessionEntry[] {
+// calificantes ya combinadas — base compartida de progresión de PRs, evolución
+// y del motor de auto-progresión (Paso 20), que toma la última entrada como
+// "lo que levantó la vez pasada".
+export function getExerciseSessionEntries(
+  studentId: string,
+  exerciseId: string
+): ExerciseSessionEntry[] {
   const aggregates = loadCompletedSessionAggregates(studentId);
   const entries: ExerciseSessionEntry[] = [];
 

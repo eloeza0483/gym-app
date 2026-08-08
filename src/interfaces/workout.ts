@@ -141,6 +141,8 @@ export interface SessionSet {
   set_type: SetType; // Copiado de TemplateSet al generar la sesión; excluye "warmup" del cálculo de PRs
   planned_reps?: string; // Lo que planificó el coach
   planned_rpe?: number;
+  planned_weight?: number; // Objetivo calculado por auto-progresión (§13). Ausente si el
+  // alumno no tiene regla para este ejercicio o si nunca lo entrenó antes.
   // Columnas de resultado real. Cuáles aplican depende de Exercise.tracking_type:
   actual_weight?: number; // "weight_reps"
   actual_reps?: number; // "weight_reps" | "bodyweight_assisted"
@@ -186,4 +188,44 @@ export interface DerivedPersonalRecord {
   repsAtValue?: number;
   achievedAt: string;
   sessionId: string;
+}
+
+// 13. Auto-Progresión (Paso 20). Regla por (alumno, rutina, ejercicio) que
+// define cuánto y cada cuánto debe subir el peso, con un tope que avisa al
+// coach cuando se alcanza.
+//
+// Modelo de dos anclas, decisión de producto (ver HISTORY.md):
+//   - El INCREMENTO parte del último peso REAL que levantó el alumno en ese
+//     ejercicio, así que se autocorrige si el alumno es irregular.
+//   - El TOPE se ancla a `anchor_weight`, capturado UNA vez al crear la regla,
+//     así que es un número fijo que el coach ve desde el día 1.
+//
+// `last_increment_at` es el único campo mutable: todo lo demás (objetivo
+// vigente, tope, si está topada) se deriva al leer, igual que los PRs del §12b.
+export type ProgressionCadence = "weekly" | "biweekly" | "monthly";
+
+export const PROGRESSION_CADENCE_LABELS: Record<ProgressionCadence, string> = {
+  weekly: "Semanal",
+  biweekly: "Quincenal",
+  monthly: "Mensual",
+};
+
+// Compartido por el incremento y por el límite: ambos se expresan en kg
+// absolutos o como porcentaje.
+export type ProgressionAmountMode = "absolute" | "percent";
+
+export interface ProgressionRule {
+  id: string;
+  student_id: string;
+  template_id: string; // La regla vive en una rutina concreta: el mismo ejercicio
+  // puede progresar distinto en dos plantillas del programa.
+  exercise_id: string;
+  increment_mode: ProgressionAmountMode;
+  increment_value: number; // kg, o % sobre el último peso real
+  cadence: ProgressionCadence;
+  limit_mode: ProgressionAmountMode;
+  limit_value: number; // +kg máximos sobre el ancla, o % sobre el ancla
+  anchor_weight: number; // PR max_weight al crear la regla (o escrito a mano si no hay historial)
+  last_increment_at: string; // ISO. Arranca en created_at; solo avanza al TERMINAR una sesión.
+  created_at: string;
 }

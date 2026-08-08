@@ -12,6 +12,9 @@ export default function CoachLayout() {
       {/* 3. La asignación de programa a un alumno (cola de rutinas) */}
       <Stack.Screen name="programs/assign" />
 
+      {/* 3b. Configuración de auto-progresión por alumno (Paso 20) */}
+      <Stack.Screen name="progression/configure" />
+
       {/* 4. Sheets nativos (Paso 16) — primer uso de `formSheet` en el repo.
           `sheetAllowedDetents` da drag + snap points reales, a diferencia del
           `Modal presentationStyle="pageSheet"` que reemplazan. */}
@@ -29,6 +32,17 @@ export default function CoachLayout() {
         options={{
           presentation: "formSheet",
           sheetAllowedDetents: [0.5, 0.92],
+          sheetGrabberVisible: true,
+          sheetCornerRadius: 24,
+        }}
+      />
+      {/* El editor de reglas arranca más alto que los dos pickers: es un
+          formulario con teclado, no una lista para hojear. */}
+      <Stack.Screen
+        name="progression/rule-editor"
+        options={{
+          presentation: "formSheet",
+          sheetAllowedDetents: [0.6, 0.92],
           sheetGrabberVisible: true,
           sheetCornerRadius: 24,
         }}

@@ -10,13 +10,13 @@
 
 Expo SDK 57 (React Native 0.86) + NativeWind v4 + MMKV. **Sin backend: todo local-first vía MMKV.** Guardia de sesión por MMKV que redirige a Coach o Student al abrir.
 
-**Coach** — gestión de plantillas completa, gestión de alumnos (estado de acceso, pausa/reactivación, switch de auto-progresión, código de invitación), asignación de programas por cola. **Dashboard real (Paso 18, 2026-08-07):** alumnos activos, quién entrenó esta semana, quién necesita atención, accesos rápidos. **Ajustes real (Paso 19, 2026-08-07):** rol profesional (Entrenador/Nutriólogo) y bio editables, logout integrado.
+**Coach** — gestión de plantillas completa, gestión de alumnos (estado de acceso, pausa/reactivación, código de invitación), asignación de programas por cola. **Dashboard real (Paso 18, 2026-08-07):** alumnos activos, quién entrenó esta semana, quién necesita atención, accesos rápidos, más las progresiones que llegaron a su tope. **Ajustes real (Paso 19, 2026-08-07):** rol profesional (Entrenador/Nutriólogo) y bio editables, logout integrado. **Auto-Progresión real (Paso 20, 2026-08-08):** reglas por (alumno, rutina, ejercicio) con incremento en kg o %, cadencia semanal/quincenal/mensual y tope que dispara alerta.
 
-**Student** — Home con la siguiente rutina de la cola, Workout Mode completo (registro serie por serie, descanso, animaciones, haptics), biblioteca de ejercicios de solo lectura, navegación nativa de 3 pestañas (Inicio/Progreso/Perfil), Perfil editable. **Progreso real (Paso 17, 2026-08-07):** historial de sesiones, récords personales y evolución de carga por ejercicio con gráfica.
+**Student** — Home con la siguiente rutina de la cola, Workout Mode completo (registro serie por serie, descanso, animaciones, haptics, **peso objetivo precargado cuando hay auto-progresión**), biblioteca de ejercicios de solo lectura, navegación nativa de 3 pestañas (Inicio/Progreso/Perfil), Perfil editable. **Progreso real (Paso 17, 2026-08-07):** historial de sesiones, récords personales y evolución de carga por ejercicio con gráfica.
 
 **Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 13 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). **Paso 15 cerrado (2026-08-07):** las 15 pantallas migradas a primitivos. **Paso 16 cerrado (2026-08-07):** bottom sheets nativos, swipe-to-action y skeletons.
 
-**Tests** — 69 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
+**Tests** — 106 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
 
 ---
 
@@ -104,9 +104,24 @@ Verificado en simulador: bio + rol persisten entre navegaciones de tab y sobrevi
 
 Plan detallado de los pasos 15-19: `~/.claude/plans/vectorized-stargazing-kernighan.md`. **Los 6 pasos del plan de sistema de diseño + modernización UI/UX están cerrados.**
 
+### Paso 20 — Auto-Progresión real (cerrado 2026-08-08)
+
+Convierte `auto_progression` —que desde el Paso 1 solo guardaba la preferencia— en un motor real. Motor puro en `src/utils/progression.ts` (37 tests), reglas en la key MMKV nueva `progression_rules`.
+
+Lo destapó un hallazgo de fondo: **no existía ningún campo de peso objetivo en todo el modelo**, así que la salida del motor no tenía dónde aterrizar. Se agregó `planned_weight` a `SessionSet`.
+
+- **Reglas por (alumno, rutina, ejercicio)** — incremento en kg o %, cadencia semanal/quincenal/mensual, y tope en kg o % sobre un peso de referencia. Dos pantallas nuevas: `(coach)/progression/configure.tsx` (Stack) y `rule-editor.tsx` (`formSheet`), con entrada desde una fila que aparece en la tarjeta del alumno cuando el switch está encendido.
+- **Modelo de dos anclas** — el incremento parte del *último peso real* del alumno (se autocorrige si es irregular); el tope se ancla al PR capturado al crear la regla (número fijo, visible desde el día 1). Detalle en `HISTORY.md`.
+- **Alerta de tope** — sección nueva "Progresiones al Límite" en el panel, más un `Pill` de aviso en la tarjeta del alumno.
+- **Lado alumno** — el input de peso arranca precargado con el objetivo y aparece una pastilla "Objetivo X kg" en Workout Mode.
+
+Cortes de alcance explícitos: solo ejercicios `weight_reps`; redondeo fijo a 2.5 kg (`PLATE_STEP_KG`), no configurable; sin historial de cambios de regla.
+
+**Verificado end-to-end en simulador** con la sesión real de Ana (Press de Banca 60/65/55): el ancla se prellenó sola en 65 kg desde su PR, el tope calculó 75 kg en vivo, y el input del alumno arrancó en 60 kg con la pastilla "OBJETIVO 60 KG". **El salto de escalón tras cumplirse la cadencia y el congelamiento en el tope están cubiertos por los tests unitarios, no por el simulador** — habría hecho falta viajar en el tiempo una semana.
+
 ### Backlog sin romper en pasos
 
-Auto-Progression real (hoy el switch solo guarda la preferencia), y todo el backend (API REST + Postgres + motor de sync). Ver la bóveda: `Tareas/Proyectos/gym-app/00 - Resumen gym-app.md` § "Funcionalidades planeadas".
+Todo el backend (API REST + Postgres + motor de sync). Ver la bóveda: `Tareas/Proyectos/gym-app/00 - Resumen gym-app.md` § "Funcionalidades planeadas".
 
 **Descubribilidad del swipe (feedback de Ernesto, 2026-08-07):** las filas con `SwipeableRow` (plantillas, alumnos, cola de rutinas) no tienen ninguna pista visual de que se pueden deslizar — sin chevron, sin borde asomado, nada. Ernesto probó la app tras el cierre del Paso 16 y no encontró la acción hasta que se le explicó. Antes de dar el patrón por bueno en más pantallas, considerar algún indicio visual (ej. un borde/sombra sutil a la derecha de la tarjeta, o un peek de 4-6px del color del `tone`).
 
@@ -114,9 +129,13 @@ Auto-Progression real (hoy el switch solo guarda la preferencia), y todo el back
 
 ## ⚠️ Notas de entorno vigentes
 
-**Simulador (2026-08-06):** se limpió por accidente el directorio MMKV completo, lo que borró la plantilla/programa de demo ("Rutina de pecho principiantes" asignada a Ana Morales) — solo en el simulador, no afecta código ni repo. **Para ver la Home del alumno con rutina hay que crear una plantilla y asignarla desde el flujo de Coach primero**, si no solo aparece el empty state.
+**Simulador (2026-08-08, tras verificar el Paso 20):** el estado quedó **listo para probar auto-progresión sin montar nada**:
+- Plantilla **"Pecho Fuerza"** (1 ejercicio: Press de Banca con Barra, 3 series) asignada a Ana Morales como su programa activo. Su Home ya **no** está en empty state.
+- **Regla de progresión activa** en Ana: Press de Banca, +2.5 kg semanal, ancla 65 kg, tope 75 kg. Como se creó el 2026-08-08, `last_increment_at` es esa fecha: **a partir del 2026-08-15 el objetivo sube solo a 67.5 kg** — sirve para ver el escalón sin tocar datos.
+- Sigue en el MMKV la sesión real de Ana del Paso 17 (60kg×10, 65kg×8, 55kg×15), que es de donde el motor saca el peso base y el PR. Récords Personales e Historial siguen poblados.
+- Hay además una sesión completada **vacía** (0 series marcadas) del 2026-08-08, residuo de probar que `finishWorkoutSession` no truena con el enganche nuevo. Es inofensiva para el motor (no tiene series calificantes) pero aparece en el Historial del alumno.
 
-**Simulador (2026-08-07, verificación del Paso 17):** se completó una sesión real de Ana Morales (Press de Banca con Barra, 3 series: 60kg×10, 65kg×8, 55kg×15) para verificar la pantalla de Progreso end-to-end — **sigue en el MMKV del simulador**, no se limpió después. Sirve para ver Récords Personales (Peso Máx. 65kg, 1RM Est. 83kg, Volumen 1945kg) e Historial de Sesiones ya poblados sin tener que generar datos de nuevo. El programa/plantilla de Ana sigue sin reasignar (nota de arriba), así que Home sigue en empty state — son datos independientes.
+**Simulador (2026-08-06):** se había limpiado por accidente el directorio MMKV completo, lo que borró la plantilla/programa de demo original. La nota de arriba ya lo deja resuelto — el programa de Ana quedó reasignado el 2026-08-08.
 
 **Dispositivo físico (2026-08-07):** el iPhone de Ernesto (iPhone 16 Pro Max) ya tiene un build al día, **con el Paso 17 incluido** (`react-native-svg`/`expo-linear-gradient`/`react-native-gifted-charts` ya compilados). Gotchas para la próxima vez:
 - `xcrun xctrace list devices` puede mostrar el iPhone como **"Offline" aunque esté conectado y pareado**. Usar `xcrun devicectl list devices` para el estado real.

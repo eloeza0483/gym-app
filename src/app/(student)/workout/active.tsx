@@ -26,7 +26,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Button, Card, Chip, ExerciseThumb, PressableScale, Screen } from "@/components/ui";
+import { Button, Card, Chip, ExerciseThumb, Pill, PressableScale, Screen } from "@/components/ui";
 import { localStore } from "@/database/localStore";
 import { EXERCISES_CATALOG } from "@/constants/exercises";
 import {
@@ -151,7 +151,16 @@ interface SetDraft {
 
 function draftFromSet(set: SessionSet): SetDraft {
   return {
-    weight: set.actual_weight !== undefined ? String(set.actual_weight) : "",
+    // Auto-progresión (Paso 20): si el coach dejó un objetivo y el alumno
+    // todavía no registró nada, el input arranca cargado con ese peso. Si lo
+    // completa sin editarlo, queda registrado como el peso que hizo — que es
+    // justo lo que significa "cumplió el objetivo".
+    weight:
+      set.actual_weight !== undefined
+        ? String(set.actual_weight)
+        : set.planned_weight !== undefined
+          ? String(set.planned_weight)
+          : "",
     reps: set.actual_reps !== undefined ? String(set.actual_reps) : "",
     duration:
       set.actual_duration_seconds !== undefined
@@ -828,6 +837,18 @@ export default function ActiveWorkoutScreen() {
                     <Text className="text-neutral-500 text-[11px] mt-1 font-normal">
                       Anterior: {formatPreviousSet(currentPrevious, currentTrackingType)}
                     </Text>
+
+                    {/* Objetivo de auto-progresión (Paso 20). Solo aparece si el
+                        coach configuró una regla para este ejercicio; el input
+                        de peso ya viene precargado con este mismo número. */}
+                    {currentSet.planned_weight !== undefined && (
+                      <View className="mt-2">
+                        <Pill
+                          variant="brand"
+                          label={`Objetivo ${currentSet.planned_weight} kg`}
+                        />
+                      </View>
+                    )}
 
                     <View className="flex-row items-center mt-4 justify-center">
                       {TRACKING_FIELDS[currentTrackingType].map((f) => (

@@ -6,6 +6,7 @@ import * as Clipboard from "expo-clipboard";
 import { localStore } from "@/database/localStore";
 import { STUDENTS_ROSTER, DEFAULT_STUDENT_RELATIONS } from "@/constants/students";
 import { getProfessionalProfile } from "@/utils/professionalProfile";
+import { getRuleStatus, getRulesForStudent } from "@/utils/progression";
 import { StudentProgram, ProgramDay } from "@/interfaces/workout";
 import { StudentRelation, ProfessionalProfile } from "@/interfaces/user";
 import { colors, ink, white } from "@/theme/tokens";
@@ -13,6 +14,7 @@ import {
   Button,
   Card,
   Pill,
+  PressableScale,
   Screen,
   ScreenHeader,
   ScreenScrollView,
@@ -28,6 +30,13 @@ interface ActiveProgramSummary {
   name: string;
   total_days: number;
   current_position: number;
+}
+
+// Resumen de auto-progresión de un alumno (Paso 20), para la fila que aparece
+// bajo el switch cuando está encendido.
+interface ProgressionSummary {
+  ruleCount: number;
+  cappedCount: number;
 }
 
 // Completa con un seed cualquier alumno del roster que todavía no tenga
@@ -89,6 +98,9 @@ export default function CoachStudentsScreen() {
   const [relationsByStudent, setRelationsByStudent] = useState<
     Record<string, StudentRelation>
   >({});
+  const [progressionByStudent, setProgressionByStudent] = useState<
+    Record<string, ProgressionSummary>
+  >({});
   const [profile, setProfile] = useState<ProfessionalProfile | null>(null);
   const [copied, setCopied] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -121,6 +133,22 @@ export default function CoachStudentsScreen() {
       }
       setRelationsByStudent(
         Object.fromEntries(relations.map((r) => [r.student_id, r]))
+      );
+
+      // Auto-progresión: conteo de reglas y cuántas ya tocaron su tope.
+      setProgressionByStudent(
+        Object.fromEntries(
+          STUDENTS_ROSTER.map((student) => {
+            const rules = getRulesForStudent(student.id);
+            return [
+              student.id,
+              {
+                ruleCount: rules.length,
+                cappedCount: rules.filter((rule) => getRuleStatus(rule).isCapped).length,
+              },
+            ];
+          })
+        )
       );
 
       setProfile(getProfessionalProfile());
@@ -158,6 +186,13 @@ export default function CoachStudentsScreen() {
     await Clipboard.setStringAsync(profile.invite_code);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
+  };
+
+  const handleConfigureProgression = (studentId: string, studentName: string) => {
+    router.push({
+      pathname: "/(coach)/progression/configure",
+      params: { studentId, studentName },
+    });
   };
 
   const handleAssign = (studentId: string, studentName: string) => {
@@ -224,25 +259,63 @@ export default function CoachStudentsScreen() {
                 <View className="border-t border-ink-800/60 mt-4 pt-3">
                   {(() => {
                     const pill = getStatusPill(relation);
+                    const progression = progressionByStudent[student.id];
                     return (
-                      <View className="flex-row items-center justify-between">
-                        <Pill variant={pill.variant} label={pill.label} />
-                        <View className="flex-row items-center">
-                          <Text className="text-neutral-500 text-[11px] mr-2 font-normal">
-                            Auto-Progresión
-                          </Text>
-                          <Switch
-                            value={relation.auto_progression}
-                            onValueChange={(val) =>
-                              handleToggleAutoProgression(student.id, val)
-                            }
-                            trackColor={{ false: ink[700], true: colors.brand }}
-                            thumbColor={white}
-                            ios_backgroundColor={ink[700]}
-                            style={{ transform: [{ scale: 0.8 }] }}
-                          />
+                      <>
+                        <View className="flex-row items-center justify-between">
+                          <Pill variant={pill.variant} label={pill.label} />
+                          <View className="flex-row items-center">
+                            <Text className="text-neutral-500 text-[11px] mr-2 font-normal">
+                              Auto-Progresión
+                            </Text>
+                            <Switch
+                              value={relation.auto_progression}
+                              onValueChange={(val) =>
+                                handleToggleAutoProgression(student.id, val)
+                              }
+                              trackColor={{ false: ink[700], true: colors.brand }}
+                              thumbColor={white}
+                              ios_backgroundColor={ink[700]}
+                              style={{ transform: [{ scale: 0.8 }] }}
+                            />
+                          </View>
                         </View>
-                      </View>
+
+                        {/* El switch es el master on/off; las reglas por
+                            ejercicio se configuran en su propia pantalla.
+                            Apagado, la fila desaparece: no hay nada que
+                            configurar si la progresión no va a correr. */}
+                        {relation.auto_progression && (
+                          <PressableScale
+                            onPress={() => handleConfigureProgression(student.id, student.name)}
+                            haptic="light"
+                            accessibilityRole="button"
+                            className="flex-row items-center justify-between mt-3 bg-ink-800/40 rounded-xl px-3 py-2.5"
+                          >
+                            <Text className="text-neutral-300 text-xs font-semibold">
+                              {progression?.ruleCount
+                                ? `${progression.ruleCount} ${
+                                    progression.ruleCount === 1 ? "ejercicio" : "ejercicios"
+                                  } con progresión`
+                                : "Configurar progresión"}
+                            </Text>
+                            <View className="flex-row items-center">
+                              {progression?.cappedCount ? (
+                                <Pill
+                                  variant="warning"
+                                  label={`${progression.cappedCount} en el tope`}
+                                />
+                              ) : null}
+                              <SymbolView
+                                name="chevron.right"
+                                tintColor={colors.iconMuted}
+                                size={12}
+                                style={{ marginLeft: 8 }}
+                              />
+                            </View>
+                          </PressableScale>
+                        )}
+                      </>
                     );
                   })()}
                 </View>

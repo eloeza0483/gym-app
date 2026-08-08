@@ -2,6 +2,7 @@ import { localStore } from "@/database/localStore";
 import { STUDENTS_ROSTER } from "@/constants/students";
 import { StudentRelation } from "@/interfaces/user";
 import { WorkoutSession } from "@/interfaces/workout";
+import { CappedProgression, getCappedProgressions } from "./progression";
 
 // Umbral para "lleva días sin entrenar". Un alumno que nunca entrenó también
 // cuenta como que necesita atención (daysSinceLastSession === null).
@@ -23,6 +24,9 @@ export interface CoachDashboardStats {
   activeStudentsCount: number;
   trainedThisWeekCount: number;
   needsAttention: StudentActivity[];
+  // Progresiones automáticas que llegaron al tope que fijó el coach: el peso
+  // ya no puede subir solo y hace falta que él decida el siguiente paso.
+  cappedProgressions: CappedProgression[];
 }
 
 function daysBetween(fromISO: string, to: Date): number {
@@ -70,5 +74,6 @@ export function getCoachDashboardStats(now: Date = new Date()): CoachDashboardSt
     activeStudentsCount: active.length,
     trainedThisWeekCount: active.filter((a) => a.trainedThisWeek).length,
     needsAttention,
+    cappedProgressions: getCappedProgressions(now),
   };
 }

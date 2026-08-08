@@ -15,9 +15,11 @@ Si vas a tocar… | Lee estas secciones
 `(student)/(tabs)/progress.tsx`, `(student)/progress/exercise/[id].tsx`, `utils/progressAggregation.ts` | [Progreso del Alumno (Paso 17)](#progreso-del-alumno-paso-17) — por qué los PRs se derivan y no se persisten, y el gotcha de `RNSVGCircle`
 `(coach)/(tabs)/dashboard.tsx`, `utils/coachDashboard.ts` | [Dashboard del Coach (Paso 18)](#dashboard-del-coach-paso-18) — por qué "necesita atención" excluye pausados y usa ventana rolling de 7 días
 `(coach)/(tabs)/settings.tsx`, `utils/professionalProfile.ts` | [Ajustes del Coach (Paso 19)](#ajustes-del-coach-paso-19) — por qué `brand_color`/`logo_url` siguen sin UI
+`(coach)/progression/*`, `utils/progression.ts` | [Auto-Progresión (Paso 20)](#auto-progresión-paso-20) — **el modelo de dos anclas y por qué el escalón se consume al TERMINAR la sesión**
 `components/ui/SwipeableRow.tsx`, `SkeletonCard.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16)
 `(coach)/templates/exercise-picker.tsx`, `programs/template-picker.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16) — el borrador MMKV que los sincroniza con su pantalla padre
-`(student)/workout/active.tsx` | [Workout Mode](#workout-mode-studentworkoutactivetsx) — **la más importante, hay 5 decisiones de producto que revertirías sin querer**
+`(student)/workout/active.tsx` | [Workout Mode](#workout-mode-studentworkoutactivetsx) — **la más importante, hay 5 decisiones de producto que revertirías sin querer**, [Auto-Progresión (Paso 20)](#auto-progresión-paso-20)
+`utils/workoutSession.ts` | [Auto-Progresión (Paso 20)](#auto-progresión-paso-20) — los dos enganches del motor en el ciclo de vida de la sesión
 `(student)/(tabs)/home.tsx` | [Home del Alumno](#home-del-alumno), [Workout Mode](#workout-mode-studentworkoutactivetsx)
 `(student)/(tabs)/profile.tsx` | [Perfil del Alumno](#perfil-del-alumno)
 `(student)/exercises/*` | [Biblioteca de Ejercicios](#biblioteca-de-ejercicios-alumno)
@@ -285,6 +287,50 @@ Tres usos, cada uno con una decisión distinta de si el swipe reemplaza o coexis
 **Refactor pequeño incluido: `getProfessionalProfile()`/`updateProfessionalProfile()` en `utils/professionalProfile.ts`, mismo patrón que `studentProfile.ts`.** Antes de este paso, `(coach)/(tabs)/students.tsx` sembraba `DEFAULT_PROFESSIONAL_PROFILE` en MMKV inline (solo para leer `invite_code` en su banner). Como Ajustes necesitaba exactamente esa misma lectura-con-seed para poder además escribir, se centralizó en el util y `students.tsx` se actualizó para consumirlo — evita dos escritores independientes de la misma key `professional_profile` con lógica de seed potencialmente divergente. El banner de código de invitación en `students.tsx` **no se quitó**; ahora hay dos lugares para verlo (banner de alumnos + tarjeta de solo lectura en Ajustes), intencional, no duplicación accidental.
 
 **`role_id` se guarda al tocar, no con botón "Guardar" — asimetría intencional con la bio.** El toggle Entrenador/Nutriólogo llama `updateProfessionalProfile` directo en `onPress`, sin estado "dirty" ni confirmación: es una selección binaria de dos opciones visibles, no hay nada que "deshacer antes de guardar" que amerite el paso extra. La bio sí usa el patrón dirty-check + botón (idéntico a `(student)/(tabs)/profile.tsx`) porque es texto libre donde un guardado accidental a cada tecla sería ruido de escritura en MMKV.
+
+---
+
+## Auto-Progresión (Paso 20)
+
+2026-08-08. Convierte `StudentRelation.auto_progression` —que desde el Paso 1 **solo guardaba la preferencia**— en un motor real. El coach define, por (alumno, rutina, ejercicio), cuánto y cada cuánto sube el peso, con un tope que le avisa cuando se alcanza. Motor puro en `src/utils/progression.ts` (37 tests), reglas en la key MMKV nueva `progression_rules`.
+
+### El hallazgo que definió el alcance
+
+**No existía ningún campo de peso objetivo en todo el modelo.** `TemplateSet` tiene reps/RPE/duración/distancia pero no peso, y `SessionSet` tenía `planned_reps`/`planned_rpe` y tampoco. El input de peso de Workout Mode arrancaba vacío siempre: el alumno tecleaba la carga de cero cada sesión y nada le decía cuánto poner. Sin `planned_weight` (agregado a `SessionSet` §11, puramente aditivo) el motor calcularía un número sin ningún lugar donde aterrizar.
+
+### Modelo de dos anclas — la decisión central
+
+Las dos mitades de la regla se calculan contra referencias distintas, y **mezclarlas rompe la función**:
+
+- **El incremento parte del último peso REAL** que el alumno levantó en ese ejercicio (`getExerciseSessionEntries`, última entrada). Se eligió sobre una escalera fija desde un ancla porque **si el alumno es irregular, el objetivo lo sigue en vez de despegarse de la realidad** — mide su progresión, no un plan teórico.
+- **El tope se ancla a `anchor_weight`**, capturado UNA vez al crear la regla (prellenado con el PR `max_weight` vía `suggestAnchorWeight`, editable). Es un número fijo que el coach ve desde el día 1 — el caso original: PR 100 kg + límite 20% = tope 120 kg. Si el tope también flotara con lo que hace el alumno, dejaría de ser un acuerdo y no habría nada que alertar.
+
+Editar una regla existente **no reinicia `last_increment_at`**: el alumno no pierde el avance de la semana en curso porque el coach corrigió un número.
+
+### `last_increment_at` se consume al TERMINAR, no al crear la sesión
+
+`createWorkoutSession` solo *lee* las reglas para escribir `planned_weight`; quien mueve el reloj es `finishWorkoutSession` vía `bumpProgressionAfterSession`. **Ese orden es lo que hace innecesaria cualquier lógica de rollback**: descartar un entrenamiento a medias no quema la subida de la semana, y `discardWorkoutSession` no tuvo que tocarse.
+
+El predicado se evalúa contra `session.started_at`, **no contra "ahora"**: ese es el instante en que se calcularon los objetivos que el alumno acaba de entrenar. Si no tocaba subir cuando empezó, terminar no debe consumir el escalón. De ahí sale gratis el "máximo un incremento por sesión" que se decidió como producto: dos sesiones en la misma semana no suben dos veces.
+
+### Otras decisiones que no se deducen del código
+
+- **Redondeo a 2.5 kg (`PLATE_STEP_KG`)** — el salto mínimo real de una barra olímpica. Sin él, un incremento del 10% sobre 62.5 pide 68.75 kg, un número que no existe en ningún gimnasio.
+- **El objetivo se calcula por SERIE**, emparejando por `set_number` contra la sesión anterior, para preservar la forma que diseñó el coach: 60/65/55 progresa a 62.5/67.5/57.5, no a tres series planas. Una serie que la vez pasada no existía parte del peso más pesado registrado.
+- **"Mantener" también es una instrucción.** Cuando todavía no toca subir, el objetivo es repetir el peso anterior, no ausencia de objetivo. Por eso una regla recién creada muestra "Próxima: 65 kg" y no un guión.
+- **Solo `weight_reps`** (`supportsProgression`). Subir "2.5 kg" no significa nada en duración o distancia; `configure.tsx` muestra esos ejercicios sin `onPress` y con la leyenda "No aplica".
+- **El calentamiento nunca recibe objetivo** ni cuenta como peso base — se hace con peso libre a criterio del alumno.
+- **Las cadencias son ventanas rolling en días** (7/14/30), no semana/mes calendario — mismo criterio que ya usaba `coachDashboard.ts`, evita el corte artificial de lunes.
+- **El master switch de la tarjeta del alumno manda sobre las reglas.** `applyProgressionTargets` y `getCappedProgressions` verifican `relation.auto_progression` primero: apagarlo deja las reglas guardadas pero inertes, sin borrarlas.
+- **La sección "Progresiones al Límite" del panel se oculta cuando está vacía**, a diferencia de "Necesitan Atención" (que sí tiene empty state). Ahí el vacío es una buena noticia que vale la pena decir; acá no le dice nada al coach.
+
+### Ciclo de importaciones evitado
+
+`workoutSession.ts` importa `progression.ts`, así que `progression.ts` **no puede importar `workoutSession.ts`**. Necesitaba "las series de la última sesión completada con este ejercicio", que es justo lo que `getPreviousPerformanceForExercise` hace ahí — en su lugar se **exportó `getExerciseSessionEntries` de `progressAggregation.ts`** (que ya era un módulo hoja y ya filtraba calentamiento + no completadas). Si alguien "simplifica" esto importando de `workoutSession.ts`, cierra el ciclo.
+
+### El editor de reglas NO usa el borrador MMKV del Paso 16
+
+`progression/rule-editor.tsx` es un `formSheet` como los dos pickers del Paso 16, pero **escribe directo a `progression_rules` al guardar**. El canal-borrador de aquel paso existe porque esos sheets editaban *una porción del estado de la pantalla padre*; una regla es una entidad independiente. El padre la relee en su `useFocusEffect` de siempre, lo que cubre igual el cierre por gesto nativo.
 
 ---
 
