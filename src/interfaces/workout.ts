@@ -168,3 +168,22 @@ export interface PersonalRecord {
   reps_at_value?: number;
   achieved_at: string;
 }
+
+// 12b. Forma DERIVADA de PR (Paso 17) — se calcula al leer desde
+// workout_sessions/session_exercises/session_sets, no se persiste (no hay
+// escritor de "personal_records" todavía; PersonalRecord arriba queda
+// modelado pero sin uso real). "best" cubre duration/distance/
+// bodyweight_assisted, que solo usan un criterio en vez de los 3 de
+// PersonalRecordType.
+export type DerivedPersonalRecordType = PersonalRecordType | "best";
+
+export interface DerivedPersonalRecord {
+  exerciseId: string;
+  exerciseName: string;
+  trackingType: TrackingType;
+  prType: DerivedPersonalRecordType;
+  value: number;
+  repsAtValue?: number;
+  achievedAt: string;
+  sessionId: string;
+}

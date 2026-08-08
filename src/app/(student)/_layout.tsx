@@ -15,6 +15,9 @@ export default function StudentLayout() {
         {/* 3. Biblioteca de ejercicios (buscador de solo lectura) */}
         <Stack.Screen name="exercises/library" />
         <Stack.Screen name="exercises/[id]" />
+
+        {/* 4. Detalle de progreso de un ejercicio (evolución + PRs) */}
+        <Stack.Screen name="progress/exercise/[id]" />
       </Stack>
 
       {/* Burbuja flotante para retomar un entrenamiento en curso, visible

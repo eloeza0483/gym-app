@@ -12,6 +12,7 @@
 
 Si vas a tocar… | Lee estas secciones
 ---|---
+`(student)/(tabs)/progress.tsx`, `(student)/progress/exercise/[id].tsx`, `utils/progressAggregation.ts` | [Progreso del Alumno (Paso 17)](#progreso-del-alumno-paso-17) — por qué los PRs se derivan y no se persisten, y el gotcha de `RNSVGCircle`
 `components/ui/SwipeableRow.tsx`, `SkeletonCard.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16)
 `(coach)/templates/exercise-picker.tsx`, `programs/template-picker.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16) — el borrador MMKV que los sincroniza con su pantalla padre
 `(student)/workout/active.tsx` | [Workout Mode](#workout-mode-studentworkoutactivetsx) — **la más importante, hay 5 decisiones de producto que revertirías sin querer**
@@ -242,6 +243,22 @@ Tres usos, cada uno con una decisión distinta de si el swipe reemplaza o coexis
 `src/components/ui/SkeletonCard.tsx` compone el primitivo `Skeleton` (del Paso 14.4, sin usar hasta este paso) en una tarjeta de 3 barras, repetible por `count`. Se agregó `isLoading` (arranca en `true`, se apaga al final de cada `useFocusEffect`, cubriendo también los `return` tempranos) en `home.tsx`, `students.tsx` y `templates/index.tsx` — reemplaza el parpadeo real de un frame entre el mount y la primera lectura de MMKV.
 
 **`RefreshControl` se dejó fuera a propósito.** Las lecturas de MMKV son 100% síncronas (verificado: cero `async`/`await`/`Promise` en `localStore.ts`, `workoutSession.ts`, `studentProfile.ts`) y no hay backend ni sync entre dispositivos — no existe ningún dato que un "pull to refresh" pudiera traer que el `useFocusEffect` ya existente no traiga solo al volver a la pantalla. Agregarlo habría sido simular una acción sin nada real detrás. Se revisita si algún día existe ese escenario.
+
+---
+
+## Progreso del Alumno (Paso 17)
+
+2026-08-07. Convierte el stub de `(student)/(tabs)/progress.tsx` en pantalla real: historial de sesiones, récords personales y evolución de carga por ejercicio (`(student)/progress/exercise/[id].tsx`, pantalla nueva empujada sobre el Stack).
+
+**PRs derivados al leer, no persistidos — decisión explícita.** `PersonalRecord`/`PersonalRecordType` (`interfaces/workout.ts` §12) ya estaban modelados como log de eventos pensado para un futuro backend, pero **siguen sin usarse**: no existe MMKV key `personal_records`, y este paso no la crea. En su lugar, `src/utils/progressAggregation.ts` escanea `workout_sessions`/`session_exercises`/`session_sets` en cada lectura y deriva los PRs en memoria (`DerivedPersonalRecord`, tipo nuevo y puramente aditivo en `interfaces/workout.ts`). Ninguna función de escritura existente (`finishWorkoutSession`, etc.) se tocó. Si algún día se agrega backend/sync, `PersonalRecord` sigue siendo el esquema de destino — este paso no lo invalida, solo pospone construir el lado que escribe.
+
+**Criterio de PR por `tracking_type`** (`getPersonalRecords`/`getPersonalRecordHistory` en `progressAggregation.ts`): `weight_reps` usa los 3 criterios completos del esquema (peso máximo, 1RM estimado vía fórmula de Epley `peso*(1+reps/30)`, volumen máximo de una sesión); los otros 3 tipos usan un único criterio `"best"` (duration → mayor `actual_duration_seconds`, distance → mayor `actual_distance_meters`, bodyweight_assisted → más `actual_reps`). **`bodyweight_assisted` ignora a propósito el nivel de `assist_weight`** al comparar — no se resolvió cómo comparar reps a distintos niveles de asistencia/lastre, así que un PR de reps se considera válido sin importar el nivel usado ese día. Revisitar si se vuelve un problema real de producto.
+
+**Recorte de alcance explícito: sin pantalla de detalle de sesión.** El historial de sesiones en `progress.tsx` es una lista de solo lectura (`Card` con filas, sin `onPress`) — tocar una sesión no navega a ningún lado. Construir esa vista habría duplicado buena parte de `workout/active.tsx` en modo lectura, fuera del alcance de "agregación + visualización".
+
+**Gráficas: `react-native-svg` + `expo-linear-gradient` + `react-native-gifted-charts`, dependencias nuevas.** Ninguna de las 3 existía en el repo. `react-native-gifted-charts` requiere un renderer de gradiente aunque no se use gradiente visible — se usó `expo-linear-gradient` (no `react-native-linear-gradient`, que pelea con el autolinking/prebuild de Expo). **Requiere rebuild nativo** (`npm run ios`) tras instalar, no solo recargar Metro — mismo gotcha ya documentado en `CLAUDE.md`.
+
+**Gotcha nuevo descubierto en este paso — `RNSVGCircle` duplicado tras Fast Refresh.** Al agregar `react-native-svg` a un proceso de Metro que ya llevaba varias sesiones de hot-reload abiertas, apareció `Uncaught Error: Tried to register two views with the same name RNSVGCircle` (registro de vista nativa duplicado). No es un bug de código: es el registro de vistas nativas del proceso, que vive fuera del ciclo de recarga de JS — un Fast Refresh no lo limpia. **Solución: terminar y relanzar el binario por completo** (`xcrun simctl terminate <udid> com.eloeza0483.gymapp && xcrun simctl launch <udid> com.eloeza0483.gymapp`), no alcanza con recargar la app. Si esto vuelve a pasar al instalar cualquier dependencia con componente nativo mientras Metro ya estaba corriendo, es la misma causa.
 
 ---
 

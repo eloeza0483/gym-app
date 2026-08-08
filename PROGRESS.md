@@ -12,11 +12,11 @@ Expo SDK 57 (React Native 0.86) + NativeWind v4 + MMKV. **Sin backend: todo loca
 
 **Coach** — gestión de plantillas completa, gestión de alumnos (estado de acceso, pausa/reactivación, switch de auto-progresión, código de invitación), asignación de programas por cola. Dashboard y Ajustes son stubs.
 
-**Student** — Home con la siguiente rutina de la cola, Workout Mode completo (registro serie por serie, descanso, animaciones, haptics), biblioteca de ejercicios de solo lectura, navegación nativa de 3 pestañas (Inicio/Progreso/Perfil), Perfil editable. **Progreso es un stub.**
+**Student** — Home con la siguiente rutina de la cola, Workout Mode completo (registro serie por serie, descanso, animaciones, haptics), biblioteca de ejercicios de solo lectura, navegación nativa de 3 pestañas (Inicio/Progreso/Perfil), Perfil editable. **Progreso real (Paso 17, 2026-08-07):** historial de sesiones, récords personales y evolución de carga por ejercicio con gráfica.
 
 **Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 13 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). **Paso 15 cerrado (2026-08-07):** las 15 pantallas migradas a primitivos. **Paso 16 cerrado (2026-08-07):** bottom sheets nativos, swipe-to-action y skeletons.
 
-**Tests** — 33 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
+**Tests** — 55 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
 
 ---
 
@@ -69,8 +69,17 @@ Dos botones se dejaron **fuera** del sistema a propósito, mismo criterio que el
 - **Skeletons**, primitivo nuevo `SkeletonCard` sobre `Skeleton` (ya existía, sin usar hasta ahora). Cubre el parpadeo real de un frame entre el mount y el `useFocusEffect` que lee MMKV, en `home.tsx`, `students.tsx` y `templates/index.tsx`.
 - **Recorte de alcance explícito: sin `RefreshControl`.** Las lecturas de MMKV son 100% síncronas — no hay ningún dato real que un "pull to refresh" pudiera traer sin que ya lo haga el `useFocusEffect` existente. Se revisita si algún día existe backend/sync real.
 
-### Después del 16
-- **Paso 17** — Progreso del alumno real (historial + PRs). Los datos ya existen en MMKV y `getPreviousPerformanceForExercise` ya sabe leerlos; el trabajo es agregación + visualización.
+### Paso 17 — Progreso del alumno real (cerrado 2026-08-07)
+
+Convierte el stub de 23 líneas en pantalla real. `src/utils/progressAggregation.ts` (funciones puras + 22 tests Jest, siguiendo el patrón de `templateBuilder.ts`) agrega tres cosas a partir de `workout_sessions`/`session_exercises`/`session_sets`, sin escribir ninguna key nueva en MMKV:
+
+- **Historial de sesiones** — lista de solo lectura en el tab `Progreso`, más reciente primero.
+- **Récords personales** — derivados al leer (no persistidos; `PersonalRecord`/`PersonalRecordType` siguen modelados pero sin escritor). `weight_reps` usa los 3 criterios (peso máximo, 1RM estimado por Epley, volumen); `duration`/`distance`/`bodyweight_assisted` usan un único criterio `"best"`.
+- **Evolución de carga por ejercicio** — pantalla nueva `(student)/progress/exercise/[id].tsx` con gráfica (`react-native-gifted-charts`, dependencia nueva junto con `react-native-svg` + `expo-linear-gradient` — requirió rebuild nativo) y la progresión histórica de cada PR.
+
+Cortes de alcance explícitos: sin pantalla de detalle de sesión individual (la lista no es tappable); `bodyweight_assisted` ignora el nivel de `assist_weight` al comparar reps. Detalle completo y el gotcha de `RNSVGCircle` tras Fast Refresh en `HISTORY.md` → *Progreso del Alumno (Paso 17)*.
+
+### Después del 17
 - **Paso 18** — Dashboard del Coach.
 - **Paso 19** — Ajustes del Coach (`ProfessionalProfile` editable).
 
@@ -88,9 +97,17 @@ Auto-Progression real (hoy el switch solo guarda la preferencia), y todo el back
 
 **Simulador (2026-08-06):** se limpió por accidente el directorio MMKV completo, lo que borró la plantilla/programa de demo ("Rutina de pecho principiantes" asignada a Ana Morales) — solo en el simulador, no afecta código ni repo. **Para ver la Home del alumno con rutina hay que crear una plantilla y asignarla desde el flujo de Coach primero**, si no solo aparece el empty state.
 
-**Dispositivo físico (2026-08-07):** el iPhone de Ernesto (iPhone 16 Pro Max) ya tiene un build al día, con el Paso 14 incluido. Gotchas para la próxima vez:
+**Simulador (2026-08-07, verificación del Paso 17):** se completó una sesión real de Ana Morales (Press de Banca con Barra, 3 series: 60kg×10, 65kg×8, 55kg×15) para verificar la pantalla de Progreso end-to-end — **sigue en el MMKV del simulador**, no se limpió después. Sirve para ver Récords Personales (Peso Máx. 65kg, 1RM Est. 83kg, Volumen 1945kg) e Historial de Sesiones ya poblados sin tener que generar datos de nuevo. El programa/plantilla de Ana sigue sin reasignar (nota de arriba), así que Home sigue en empty state — son datos independientes.
+
+**Dispositivo físico (2026-08-07):** el iPhone de Ernesto (iPhone 16 Pro Max) ya tiene un build al día, **con el Paso 17 incluido** (`react-native-svg`/`expo-linear-gradient`/`react-native-gifted-charts` ya compilados). Gotchas para la próxima vez:
 - `xcrun xctrace list devices` puede mostrar el iPhone como **"Offline" aunque esté conectado y pareado**. Usar `xcrun devicectl list devices` para el estado real.
 - A `expo run:ios --device` hay que pasarle el UDID en formato `xctrace` (`00008140-...`), **no** el identifier de `devicectl`.
 - Si falla con `Cannot launch ... because the device is locked`, **el build y el install sí completaron** — solo hay que desbloquear el teléfono y relanzar con `xcrun devicectl device process launch --device <UDID> com.eloeza0483.gymapp`. No hace falta recompilar.
+- **`expo run:ios --device` se puede quedar colgado en "Connecting to: <nombre>" incluso con el build ya en verde** (visto el 2026-08-07: compiló limpio en ~10 min, "Build Succeeded, 0 errors", y luego se quedó ~50 min sin avanzar en el paso de instalar, con 0% de CPU real — no era una compilación lenta, era el handshake de red con el dispositivo el que no avanzaba). **No hace falta matar y repetir todo el comando** — el `.app` ya compilado sigue en `~/Library/Developer/Xcode/DerivedData/gymapp-*/Build/Products/Debug-iphoneos/gymapp.app`; instalarlo y lanzarlo directo es cuestión de segundos:
+  ```bash
+  xcrun devicectl device install app --device <identifier-de-devicectl> <ruta-al-.app>
+  xcrun devicectl device process launch --device <identifier-de-devicectl> com.eloeza0483.gymapp
+  ```
+  (`<identifier-de-devicectl>` es el UUID largo de `xcrun devicectl list devices`, no el UDID corto de `xctrace` que pide `expo run:ios`.) Si vuelve a colgarse ahí, revisar antes si el teléfono cambió de red/WiFi respecto al Mac (`transportType: localNetwork` en `xcrun devicectl device info details --device <id>` debe decir `tunnelState: connected`).
 
 Los gotchas de build (prebuild, Pods/LANG, Expo Go) están en `CLAUDE.md`.

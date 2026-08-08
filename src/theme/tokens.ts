@@ -14,6 +14,8 @@
  * escala `neutral` por defecto de Tailwind. Si cambias una, cambia la otra.
  */
 
+import type { TrackingType } from "@/interfaces/workout";
+
 /** Marca. Base `brand-500` = #27C8F5 (cian). Espejo de tailwind.config.js. */
 export const brand = {
   50: "#E6FAFF",
@@ -108,4 +110,12 @@ export const setTypeColors = {
   warmup: status.warning,
   drop: status.accent,
   failure: status.danger,
+} as const;
+
+/** Color por tipo de tracking (Peso×Reps / Duración / Peso Corporal-Asistido / Distancia). */
+export const trackingTypeColors: Record<TrackingType, string> = {
+  weight_reps: colors.brand,
+  duration: status.accent,
+  distance: status.warning,
+  bodyweight_assisted: colors.textSecondary,
 } as const;
