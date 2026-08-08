@@ -10,6 +10,7 @@ import { getRuleStatus, getRulesForStudent } from "@/utils/progression";
 import { StudentProgram, ProgramDay } from "@/interfaces/workout";
 import { StudentRelation, ProfessionalProfile } from "@/interfaces/user";
 import { colors, ink, white } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import {
   Button,
   Card,
@@ -91,6 +92,7 @@ function getStatusAction(
 }
 
 export default function CoachStudentsScreen() {
+  const accent = useAccentTheme();
   const router = useRouter();
   const [programsByStudent, setProgramsByStudent] = useState<
     Record<string, ActiveProgramSummary>
@@ -242,7 +244,7 @@ export default function CoachStudentsScreen() {
             <Card padding="md" className="mb-4">
               <View className="flex-row items-center">
                 <View className="w-11 h-11 rounded-full bg-brand-500/10 border border-brand-500/20 justify-center items-center mr-3">
-                  <SymbolView name="person.fill" tintColor={colors.brand} size={18} />
+                  <SymbolView name="person.fill" tintColor={accent.brand} size={18} />
                 </View>
                 <View className="flex-1 pr-2">
                   <Text className="text-base font-bold text-white">{student.name}</Text>
@@ -273,7 +275,7 @@ export default function CoachStudentsScreen() {
                               onValueChange={(val) =>
                                 handleToggleAutoProgression(student.id, val)
                               }
-                              trackColor={{ false: ink[700], true: colors.brand }}
+                              trackColor={{ false: ink[700], true: accent.brand }}
                               thumbColor={white}
                               ios_backgroundColor={ink[700]}
                               style={{ transform: [{ scale: 0.8 }] }}

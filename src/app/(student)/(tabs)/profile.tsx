@@ -9,10 +9,13 @@ import { CURRENT_STUDENT_ID, STUDENTS_ROSTER } from "@/constants/students";
 import { getStudentProfile, updateStudentProfile } from "@/utils/studentProfile";
 import { User } from "@/interfaces/user";
 import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
+import { THEME_PRESET_LIST, isThemePresetId } from "@/theme/themePresets";
 import { Button, Card, PressableScale, Screen, ScreenScrollView } from "@/components/ui";
 
 export default function StudentProfileScreen() {
   const router = useRouter();
+  const accent = useAccentTheme();
   const [profile, setProfile] = useState<User | null>(null);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState(false);
@@ -93,7 +96,7 @@ export default function StudentProfileScreen() {
                 contentFit="cover"
               />
             ) : (
-              <SymbolView name="person.fill" tintColor={colors.brand} size={40} />
+              <SymbolView name="person.fill" tintColor={accent.brand} size={40} />
             )}
           </PressableScale>
           <PressableScale onPress={handlePickPhoto} haptic="light" className="mt-3">
@@ -128,6 +131,43 @@ export default function StudentProfileScreen() {
             Correo
           </Text>
           <Text className="text-neutral-400 text-sm font-normal">{email}</Text>
+        </Card>
+
+        {/* Color de acento — preferencia personal, no afecta al coach ni a otros alumnos. */}
+        <Card className="mb-8">
+          <Text className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-3">
+            Color de la App
+          </Text>
+          <View className="flex-row flex-wrap gap-3">
+            {THEME_PRESET_LIST.map((preset) => {
+              const selected = preset.id === accent.presetId;
+              return (
+                <View
+                  key={preset.id}
+                  className="w-11 h-11 rounded-full overflow-hidden"
+                  style={{
+                    backgroundColor: preset.scale[500],
+                    borderWidth: selected ? 3 : 0,
+                    borderColor: colors.textPrimary,
+                  }}
+                >
+                  <PressableScale
+                    onPress={() => {
+                      if (isThemePresetId(preset.id)) accent.setPresetId(preset.id);
+                    }}
+                    haptic="light"
+                    accessibilityRole="button"
+                    accessibilityLabel={preset.label}
+                    className="w-11 h-11 items-center justify-center"
+                  >
+                    {selected ? (
+                      <SymbolView name="checkmark" tintColor={preset.onBrand} size={16} />
+                    ) : null}
+                  </PressableScale>
+                </View>
+              );
+            })}
+          </View>
         </Card>
 
         {/* Cerrar sesión */}

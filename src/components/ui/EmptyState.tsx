@@ -1,6 +1,6 @@
 import { Text, View } from "react-native";
 import { SymbolView } from "expo-symbols";
-import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import { Button } from "./Button";
 import type { SymbolName } from "./types";
 
@@ -35,6 +35,7 @@ export function EmptyState({
   variant = "dashed",
   className,
 }: EmptyStateProps) {
+  const accent = useAccentTheme();
   const isCentered = variant === "centered";
 
   return (
@@ -53,10 +54,10 @@ export function EmptyState({
         // En la variante de pantalla completa el ícono va dentro de un disco:
         // suelto a ese tamaño se ve perdido en el centro del vacío.
         <View className="w-20 h-20 bg-ink-900 border border-ink-800 rounded-full justify-center items-center mb-4">
-          <SymbolView name={icon} tintColor={colors.brand} size={32} />
+          <SymbolView name={icon} tintColor={accent.brand} size={32} />
         </View>
       ) : (
-        <SymbolView name={icon} tintColor={colors.brand} size={40} />
+        <SymbolView name={icon} tintColor={accent.brand} size={40} />
       )}
 
       <Text

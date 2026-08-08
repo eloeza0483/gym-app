@@ -16,6 +16,8 @@ Si vas a tocar… | Lee estas secciones
 `(coach)/(tabs)/dashboard.tsx`, `utils/coachDashboard.ts` | [Dashboard del Coach (Paso 18)](#dashboard-del-coach-paso-18) — por qué "necesita atención" excluye pausados y usa ventana rolling de 7 días
 `(coach)/(tabs)/settings.tsx`, `utils/professionalProfile.ts` | [Ajustes del Coach (Paso 19)](#ajustes-del-coach-paso-19) — por qué `brand_color`/`logo_url` siguen sin UI
 `(coach)/progression/*`, `utils/progression.ts` | [Auto-Progresión (Paso 20)](#auto-progresión-paso-20) — **el modelo de dos anclas y por qué el escalón se consume al TERMINAR la sesión**
+`src/theme/ThemeContext.tsx`, `themePresets.ts`, `tailwind.config.js` (escala `brand`) | [Color de Acento Personal (Paso 21)](#color-de-acento-personal-paso-21) — **por qué `className` no se tocó y el bug de `flex-1` en `PressableScale`**
+`(student)/(tabs)/home.tsx` (heatmap/saludo) | [Color de Acento Personal (Paso 21)](#color-de-acento-personal-paso-21)
 `components/ui/SwipeableRow.tsx`, `SkeletonCard.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16)
 `(coach)/templates/exercise-picker.tsx`, `programs/template-picker.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16) — el borrador MMKV que los sincroniza con su pantalla padre
 `(student)/workout/active.tsx` | [Workout Mode](#workout-mode-studentworkoutactivetsx) — **la más importante, hay 5 decisiones de producto que revertirías sin querer**, [Auto-Progresión (Paso 20)](#auto-progresión-paso-20)
@@ -347,6 +349,42 @@ El predicado se evalúa contra `session.started_at`, **no contra "ahora"**: ese 
 ### El editor de reglas NO usa el borrador MMKV del Paso 16
 
 `progression/rule-editor.tsx` es un `formSheet` como los dos pickers del Paso 16, pero **escribe directo a `progression_rules` al guardar**. El canal-borrador de aquel paso existe porque esos sheets editaban *una porción del estado de la pantalla padre*; una regla es una entidad independiente. El padre la relee en su `useFocusEffect` de siempre, lo que cubre igual el cierre por gesto nativo.
+
+---
+
+## Color de Acento Personal (Paso 21)
+
+2026-08-08. Ernesto pidió que cada usuario pueda elegir el color de la app, "hasta el coach", **sin relación entre ambos** — no es la marca blanca (`brand_color`/`logo_url` de `ProfessionalProfile`, Paso 19, que sigue sin UI) sino una preferencia puramente personal, invisible para el otro rol.
+
+### Por qué no hizo falta tocar ningún `className` existente
+
+`brand-*` en `tailwind.config.js` pasó de hex fijos a `rgb(var(--color-brand-500, 39 200 245) / <alpha-value>)` — cada paso referencia una CSS var con el hex cian original como **fallback** (segundo argumento de `var()`). Eso significa dos cosas:
+
+- Cualquier pantalla FUERA de un `AccentThemeProvider` (ver abajo) — hoy solo el login (`index.tsx`) — sigue viendo cian sin que nadie tenga que declarar esas vars ahí.
+- Las ~130 clases `bg-brand-*`/`text-brand-*`/`border-brand-*` que ya existían en toda la app (chips, pills, botones, bordes) **resuelven solas** al color elegido. No se migró un solo `className` de pantalla.
+
+`AccentThemeProvider` (`src/theme/ThemeContext.tsx`) envuelve `(student)/_layout.tsx` y `(coach)/_layout.tsx` **por separado**, cada uno con su propia preferencia — es lo que garantiza que no estén relacionados. Reescribe las vars `--color-brand-*` con `vars()` de NativeWind sobre un `View` que envuelve todo el subárbol; como es el mismo componente en ambos layouts, un primitivo compartido (`Button`, `SwipeableRow`...) toma el color del `AccentThemeProvider` más cercano en el árbol — el mismo `Button` se ve cian en Coach y morado en Alumno sin ninguna prop especial.
+
+### Lo que SÍ hubo que migrar a mano: ~26 sitios con `colors.brand` como string literal
+
+`tintColor` de `SymbolView`, `trackColor` de `Switch`, `interpolateColor` de Reanimated — todo lo que lee el color como JS, no como clase, no puede resolver una CSS var. Cada uno pasó a `useAccentTheme().brand`/`.onBrand` (17 archivos, primitivos y pantallas). Dos categorías se dejaron **fuera a propósito**, mismo criterio que ya usa el proyecto para lo que vive fuera del árbol de React:
+
+- **`nativeTabs.ts`** (color de la barra de tabs nativa) y **`animated-icon.tsx`** (ícono del splash, se monta antes de que exista sesión) — la barra de tabs sigue cian fija. No hay provider que envuelva ese contexto.
+- **`workout/active.tsx` → `keyboardAccessoryText`**, dentro de `StyleSheet.create` — mismo motivo ya documentado para el botón "Listo" del `InputAccessoryView`: vive fuera del árbol normal de la pantalla, no puede llamar hooks.
+
+`ExerciseThumb.placeholderTint` pasó de default-param (`= colors.brand`, evaluado una vez, no reactivo) a resolverse dentro del cuerpo del componente — un default de parámetro no puede depender de un hook.
+
+### Bug encontrado en el picker: `flex-1` en un `PressableScale`
+
+El swatch de color no respondía al tap la primera vez. Causa: `<PressableScale className="flex-1 items-center justify-center">` — exactamente el gotcha que ya documenta [Primitivos de UI](#primitivos-de-ui-144): el `className` de `PressableScale` va a la `Animated.View` interna, no al `Pressable` exterior que realmente registra el toque. Sin una dimensión propia en el `Pressable`, el área táctil colapsa. Fix: tamaño explícito (`w-11 h-11`) en vez de `flex-1`, en los dos pickers (`profile.tsx` del alumno, `settings.tsx` del coach).
+
+### Modelo de dos anclas de texto: `Button`/`SwipeableRow` variante `primary`/`brand`
+
+`text-ink-950` (negro) funcionaba bien cuando el único acento posible era cian claro, pero rojo/azul/morado/etc. necesitan texto blanco encima. El color del label ya no es una clase fija: se resuelve en JS (`accent.onBrand`, precomputado por preset en `themePresets.ts` — cian es la única base clara del set) y se aplica con `style`, igual que el ícono.
+
+### Calendario de actividad y saludo — sin key MMKV nueva
+
+`getActivityByDate()` (`progressAggregation.ts`) reutiliza `getSessionHistory()` del Paso 17 en vez de leer `workout_sessions` de cero — filtra `totalSets === 0` a propósito, para no contar la sesión completada vacía del 2026-08-08 (residuo de prueba documentado en `PROGRESS.md`) como día entrenado. El saludo (`getGreeting()` en `home.tsx`) es una función pura sin estado, sin persistencia — se recalcula en cada render.
 
 ---
 

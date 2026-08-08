@@ -22,19 +22,27 @@ module.exports = {
         // ⚠️ Espejo exacto de src/theme/tokens.ts, que es la fuente para todo lo
         // que NativeWind no puede estilar (tintColor, placeholderTextColor,
         // Switch, NativeTabs...). Si cambias una escala acá, cambia la otra.
-        // Color de marca (antes emerald). Base #27c8f5.
+        //
+        // Cada paso referencia una CSS var (`--color-brand-*`) con el hex cian
+        // original como FALLBACK — así cualquier pantalla fuera de un
+        // `AccentThemeProvider` (ver src/theme/ThemeContext.tsx), como el login,
+        // sigue viendo cian sin que nadie tenga que declarar esas vars ahí. El
+        // provider de cada rol (alumno/coach) las reescribe con `vars()` al
+        // color que esa persona eligió, y las ~130 clases `bg-brand-*`/
+        // `text-brand-*` que ya existen en la app resuelven solas — no hace
+        // falta migrar ningún `className`.
         brand: {
-          50: "#E6FAFF",
-          100: "#C7F4FE",
-          200: "#96E9FD",
-          300: "#5FDBFB",
-          400: "#3CD1F8",
-          500: "#27C8F5",
-          600: "#12A8D6",
-          700: "#0E86AF",
-          800: "#0C6989",
-          900: "#0B5570",
-          950: "#073547",
+          50: "rgb(var(--color-brand-50, 230 250 255) / <alpha-value>)",
+          100: "rgb(var(--color-brand-100, 199 244 254) / <alpha-value>)",
+          200: "rgb(var(--color-brand-200, 150 233 253) / <alpha-value>)",
+          300: "rgb(var(--color-brand-300, 95 219 251) / <alpha-value>)",
+          400: "rgb(var(--color-brand-400, 60 209 248) / <alpha-value>)",
+          500: "rgb(var(--color-brand-500, 39 200 245) / <alpha-value>)",
+          600: "rgb(var(--color-brand-600, 18 168 214) / <alpha-value>)",
+          700: "rgb(var(--color-brand-700, 14 134 175) / <alpha-value>)",
+          800: "rgb(var(--color-brand-800, 12 105 137) / <alpha-value>)",
+          900: "rgb(var(--color-brand-900, 11 85 112) / <alpha-value>)",
+          950: "rgb(var(--color-brand-950, 7 53 71) / <alpha-value>)",
         },
         // Escala de negros puros (antes neutral, para fondos/bordes).
         ink: {

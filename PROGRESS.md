@@ -14,7 +14,7 @@ Expo SDK 57 (React Native 0.86) + NativeWind v4 + MMKV. **Sin backend: todo loca
 
 **Student** — Home con la siguiente rutina de la cola, Workout Mode completo (registro serie por serie, descanso, animaciones, haptics, **peso objetivo precargado cuando hay auto-progresión**), biblioteca de ejercicios de solo lectura, navegación nativa de 3 pestañas (Inicio/Progreso/Perfil), Perfil editable. **Progreso real (Paso 17, 2026-08-07):** historial de sesiones, récords personales y evolución de carga por ejercicio con gráfica.
 
-**Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 13 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). **Paso 15 cerrado (2026-08-07):** las 15 pantallas migradas a primitivos. **Paso 16 cerrado (2026-08-07):** bottom sheets nativos, swipe-to-action y skeletons.
+**Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 13 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). **Paso 15 cerrado (2026-08-07):** las 15 pantallas migradas a primitivos. **Paso 16 cerrado (2026-08-07):** bottom sheets nativos, swipe-to-action y skeletons. **Paso 21 cerrado (2026-08-08):** color de acento elegible por cada usuario (7 presets, Coach y Alumno independientes) vía CSS vars de NativeWind, más calendario de actividad y saludo variable en el Home del alumno.
 
 **Tests** — 106 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
 
@@ -122,6 +122,16 @@ Cortes de alcance explícitos: solo ejercicios `weight_reps`; redondeo fijo a 2.
 ### Fix — "Cambiar Programa" no precargaba el programa existente (2026-08-08)
 
 `(coach)/programs/assign.tsx` siempre arrancaba con la cola vacía, sea alta inicial o "cambiar programa" de un alumno que ya tenía uno activo — nunca leía `student_programs`/`program_days` al montar. Ahora el lazy initializer de `queue` busca el `StudentProgram` activo del alumno y siembra la cola (y `programName`) desde ahí; si no hay programa activo, se comporta como antes (cola vacía). De paso, botón **"Vaciar"** junto al título de la cola (solo visible con ≥1 rutina, con confirmación) — para no tener que quitar de uno en uno un programa de varios días al reemplazarlo — y un ícono de pin (cian, sin texto) en el día donde el alumno está parado realmente (mismo cálculo circular que `home.tsx`), para que el coach edite con contexto de qué está a punto de saltarse. El cambio de programa sigue siendo inmediato al guardar (no hay "programado a futuro", decisión explícita — ver `HISTORY.md`). Detalle en `HISTORY.md` → *Asignación de Programa (Coach)*.
+
+### Paso 21 — Color de acento personal + detalles del Home del alumno (cerrado 2026-08-08)
+
+Tres pedidos de Ernesto en una sesión: color de la app elegible por cada usuario, calendario de actividad estilo "contribution graph", y saludo variable en el Home.
+
+- **Color de acento** — 7 presets (`src/theme/themePresets.ts`: cian/rojo/naranja/verde/azul/morado/rosa). Coach y Alumno eligen el suyo **por separado y sin relación entre sí** (decisión explícita de Ernesto) — cada uno se guarda en su propio perfil (`theme_preset` en `User`/`ProfessionalProfile`, distinto de `brand_color` de la marca blanca del Paso 19, que es para lo que ve el ALUMNO del COACH, no una preferencia personal). Picker de swatches en `(student)/(tabs)/profile.tsx` y `(coach)/(tabs)/settings.tsx`.
+- **Calendario de actividad** — primitivo nuevo `ActivityHeatmap`, grid de 12 semanas sobre `getActivityByDate()` (`progressAggregation.ts`), en el Home del alumno.
+- **Saludo variable** — "Buenos días/tardes/noches" según la hora, reemplaza el "Hoy" fijo del Home.
+
+Detalle de la arquitectura de color (CSS vars de NativeWind, por qué `className` no necesitó tocarse, y el bug de `flex-1` en `PressableScale` que costó encontrar) en `HISTORY.md` → *Color de Acento Personal (Paso 21)*.
 
 ### Backlog sin romper en pasos
 

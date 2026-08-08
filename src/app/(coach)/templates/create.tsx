@@ -12,6 +12,7 @@ import { localStore } from "@/database/localStore";
 import { RoutineTemplate, TemplateExercise, SetType } from "@/interfaces/workout";
 import * as templateBuilder from "@/utils/templateBuilder";
 import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import {
   Button,
   Card,
@@ -30,6 +31,7 @@ import {
 const DRAFT_KEY = "template_draft_exercises";
 
 export default function CreateTemplateScreen() {
+  const accent = useAccentTheme();
   const router = useRouter();
 
   // Estados del formulario principal
@@ -348,7 +350,7 @@ export default function CreateTemplateScreen() {
                   haptic="light"
                   className="mt-3 bg-ink-800/80 py-2 rounded-xl flex-row justify-center items-center gap-2 border border-ink-700/50"
                 >
-                  <SymbolView name="plus" tintColor={colors.brand} size={14} />
+                  <SymbolView name="plus" tintColor={accent.brand} size={14} />
                   <Text className="text-brand-400 font-extrabold text-xs">Añadir Serie</Text>
                 </PressableScale>
               </Card>

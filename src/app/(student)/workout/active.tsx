@@ -48,6 +48,7 @@ import {
   updateSessionSet,
 } from "@/utils/workoutSession";
 import { colors, ink, setTypeColors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import { InterFamily } from "@/theme/fonts";
 import { safeHaptic } from "@/utils/haptics";
 
@@ -224,6 +225,7 @@ interface Step {
 
 export default function ActiveWorkoutScreen() {
   const router = useRouter();
+  const accent = useAccentTheme();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
 
   const [session, setSession] = useState<WorkoutSession | null>(null);
@@ -673,12 +675,12 @@ export default function ActiveWorkoutScreen() {
     backgroundColor: interpolateColor(
       completionProgress.value,
       [0, 1],
-      ["rgba(39, 200, 245, 0)", colors.brand]
+      ["transparent", accent.brand]
     ),
     borderColor: interpolateColor(
       completionProgress.value,
       [0, 1],
-      [ink[700], colors.brand]
+      [ink[700], accent.brand]
     ),
   }));
 
@@ -707,7 +709,7 @@ export default function ActiveWorkoutScreen() {
               >
                 <SymbolView
                   name="timer"
-                  tintColor={restOverrideSeconds ? colors.brand : colors.icon}
+                  tintColor={restOverrideSeconds ? accent.brand : colors.icon}
                   size={20}
                 />
               </PressableScale>
@@ -749,7 +751,7 @@ export default function ActiveWorkoutScreen() {
             <View className="flex-1 items-center justify-center px-6">
               <SymbolView
                 name="figure.strengthtraining.traditional"
-                tintColor={colors.brand}
+                tintColor={accent.brand}
                 size={40}
               />
               <Text className="text-white font-bold text-base mt-4 text-center">
@@ -883,7 +885,7 @@ export default function ActiveWorkoutScreen() {
                     accessibilityRole="button"
                     className="flex-row items-center bg-ink-800 px-3 py-2 rounded-xl mr-2"
                   >
-                    <SymbolView name="plus" tintColor={colors.brand} size={13} />
+                    <SymbolView name="plus" tintColor={accent.brand} size={13} />
                     <Text className="text-brand-400 text-[11px] font-bold ml-1.5">
                       Serie
                     </Text>
@@ -911,7 +913,7 @@ export default function ActiveWorkoutScreen() {
                   >
                     <SymbolView
                       name="checkmark"
-                      tintColor={currentSet.is_completed ? colors.onBrand : colors.iconDisabled}
+                      tintColor={currentSet.is_completed ? accent.onBrand : colors.iconDisabled}
                       size={26}
                     />
                   </Animated.View>
@@ -1245,6 +1247,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   keyboardAccessoryText: {
+    // Se queda en cian fijo a propósito: vive en StyleSheet.create, fuera del
+    // árbol de React (mismo motivo ya documentado para "Listo" del
+    // InputAccessoryView en HISTORY.md — no puede llamar a useAccentTheme).
     color: colors.brand,
     fontSize: 15,
     fontFamily: InterFamily.base,

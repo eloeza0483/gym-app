@@ -211,6 +211,22 @@ export function getSessionHistory(studentId: string): SessionHistoryEntry[] {
     .sort((a, b) => b.completedAt.localeCompare(a.completedAt));
 }
 
+/**
+ * Cuenta de sesiones completadas por día (`YYYY-MM-DD`), para el calendario
+ * de actividad del Home. Filtra sesiones con `totalSets === 0` — el residuo
+ * de prueba documentado en PROGRESS.md (sesión completada vacía del
+ * 2026-08-08) no debe contar como día entrenado.
+ */
+export function getActivityByDate(studentId: string): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const entry of getSessionHistory(studentId)) {
+    if (entry.totalSets === 0 || !entry.completedAt) continue;
+    const date = entry.completedAt.slice(0, 10);
+    counts[date] = (counts[date] ?? 0) + 1;
+  }
+  return counts;
+}
+
 export function getPersonalRecords(studentId: string): DerivedPersonalRecord[] {
   const aggregates = loadCompletedSessionAggregates(studentId);
   const exerciseIds = new Set<string>();

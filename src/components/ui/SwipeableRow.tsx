@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SymbolView } from "expo-symbols";
 import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import { PressableScale } from "./PressableScale";
 import type { SymbolName } from "./types";
 
@@ -22,11 +23,14 @@ const TONE_BG: Record<SwipeableRowTone, string> = {
   neutral: "bg-ink-700",
 };
 
-/** `brand-500` es cian claro — el resto de fondos son oscuros/saturados y piden texto blanco. */
-const TONE_ON: Record<SwipeableRowTone, { text: string; icon: string }> = {
+/**
+ * `text: "text-white"` funciona para todos salvo `brand` — su fondo depende
+ * del acento elegido por el usuario, así que `icon`/`text` de ese tono se
+ * resuelven en el componente (`useAccentTheme`), no acá.
+ */
+const TONE_ON: Record<Exclude<SwipeableRowTone, "brand">, { text: string; icon: string }> = {
   danger: { text: "text-white", icon: colors.textPrimary },
   warning: { text: "text-white", icon: colors.textPrimary },
-  brand: { text: "text-ink-950", icon: colors.onBrand },
   neutral: { text: "text-white", icon: colors.textPrimary },
 };
 
@@ -111,7 +115,12 @@ function RightAction({
   tone: SwipeableRowTone;
   onPress: () => void;
 }) {
-  const on = TONE_ON[tone];
+  const accent = useAccentTheme();
+  const iconColor = tone === "brand" ? accent.onBrand : TONE_ON[tone].icon;
+  // Mismo caso que `Button`: el texto de tono `brand` no puede ser una clase
+  // fija ("text-ink-950") porque depende de qué tan clara sea la base elegida.
+  const textClassName = tone === "brand" ? "" : TONE_ON[tone].text;
+  const textColor = tone === "brand" ? accent.onBrand : undefined;
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -127,8 +136,13 @@ function RightAction({
       className={`w-24 items-center justify-center ${TONE_BG[tone]} rounded-2xl ml-2 self-stretch`}
     >
       <Animated.View style={animatedStyle} className="items-center gap-1">
-        <SymbolView name={icon} tintColor={on.icon} size={18} />
-        <Text className={`text-[10px] font-black uppercase ${on.text}`}>{label}</Text>
+        <SymbolView name={icon} tintColor={iconColor} size={18} />
+        <Text
+          className={`text-[10px] font-black uppercase ${textClassName}`}
+          style={textColor ? { color: textColor } : undefined}
+        >
+          {label}
+        </Text>
       </Animated.View>
     </PressableScale>
   );

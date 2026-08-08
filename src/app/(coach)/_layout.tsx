@@ -1,11 +1,23 @@
 import { Stack } from "expo-router";
+import { AccentThemeProvider } from "@/theme/ThemeContext";
+import { DEFAULT_THEME_PRESET, isThemePresetId, type ThemePresetId } from "@/theme/themePresets";
+import { getProfessionalProfile, updateProfessionalProfile } from "@/utils/professionalProfile";
+
+function readInitialPreset(): ThemePresetId {
+  const stored = getProfessionalProfile().theme_preset;
+  return isThemePresetId(stored) ? stored : DEFAULT_THEME_PRESET;
+}
 
 export default function CoachLayout() {
   return (
+    <AccentThemeProvider
+      initialPresetId={readInitialPreset()}
+      onChange={(id) => updateProfessionalProfile({ theme_preset: id })}
+    >
     <Stack screenOptions={{ headerShown: false }}>
       {/* 1. Las pestañas principales del Coach */}
       <Stack.Screen name="(tabs)" />
-      
+
       {/* 2. La pantalla de creación de plantillas que se apila encima */}
       <Stack.Screen name="templates/create" />
 
@@ -48,5 +60,6 @@ export default function CoachLayout() {
         }}
       />
     </Stack>
+    </AccentThemeProvider>
   );
 }

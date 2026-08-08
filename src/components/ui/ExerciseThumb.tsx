@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
-import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 
 export type ExerciseThumbShape = "rounded" | "circle";
 
@@ -31,12 +31,14 @@ export function ExerciseThumb({
   uri,
   size = 48,
   shape = "rounded",
-  placeholderTint = colors.brand,
+  placeholderTint,
   className,
 }: ExerciseThumbProps) {
+  const accent = useAccentTheme();
   // El radio escala con el lado para que una miniatura de 24 px no se vea con
   // el mismo redondeo absoluto que una de 112 px.
   const borderRadius = shape === "circle" ? size / 2 : Math.max(6, size * 0.2);
+  const resolvedTint = placeholderTint ?? accent.brand;
 
   return (
     <View
@@ -54,7 +56,7 @@ export function ExerciseThumb({
       ) : (
         <SymbolView
           name="figure.strengthtraining.traditional"
-          tintColor={placeholderTint}
+          tintColor={resolvedTint}
           size={Math.round(size * 0.42)}
         />
       )}

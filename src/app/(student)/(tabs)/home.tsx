@@ -11,8 +11,10 @@ import {
 } from "@/interfaces/workout";
 import { createWorkoutSession, findIncompleteSession } from "@/utils/workoutSession";
 import { getStudentProfile } from "@/utils/studentProfile";
+import { getActivityByDate } from "@/utils/progressAggregation";
 import { colors } from "@/theme/tokens";
 import {
+  ActivityHeatmap,
   Button,
   Card,
   EmptyState,
@@ -21,6 +23,15 @@ import {
   ScreenScrollView,
   SkeletonCard,
 } from "@/components/ui";
+
+/** "Buenos días/tardes/noches" en vez de un "Hoy" fijo — mismos cortes que
+ * usa el resto del mundo hispanohablante (mañana hasta 12, tarde hasta 19). */
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Buenos días";
+  if (hour < 19) return "Buenas tardes";
+  return "Buenas noches";
+}
 
 interface NextRoutine {
   programName: string;
@@ -34,6 +45,7 @@ export default function StudentHomeScreen() {
   const [nextRoutine, setNextRoutine] = useState<NextRoutine | null>(null);
   const [hasProgramWithoutDays, setHasProgramWithoutDays] = useState(false);
   const [studentFirstName, setStudentFirstName] = useState<string | undefined>();
+  const [activityData, setActivityData] = useState<Record<string, number>>({});
   // Cubre el único frame real en el que no se sabe todavía si hay rutina o no
   // (antes de que el useFocusEffect de abajo corra) — sin esto se ve un
   // parpadeo del EmptyState antes de la tarjeta real. No hay espera artificial:
@@ -47,6 +59,7 @@ export default function StudentHomeScreen() {
     useCallback(() => {
       const profile = getStudentProfile(CURRENT_STUDENT_ID);
       setStudentFirstName(profile?.name.split(" ")[0]);
+      setActivityData(getActivityByDate(CURRENT_STUDENT_ID));
 
       const programs =
         localStore.getObject<StudentProgram[]>("student_programs") || [];
@@ -125,7 +138,7 @@ export default function StudentHomeScreen() {
         <View className="flex-row justify-between items-center mb-8">
           <View>
             <Text className="text-neutral-400 text-xs font-semibold uppercase tracking-widest">
-              Hoy
+              {getGreeting()}
             </Text>
             <Text className="text-3xl font-black text-white mt-1">
               ¡Hola{studentFirstName ? `, ${studentFirstName}` : ""}!
@@ -215,6 +228,15 @@ export default function StudentHomeScreen() {
             className="mt-4"
           />
         )}
+
+        {!isLoading ? (
+          <Card padding="lg" radius="xl" className="mt-4">
+            <Text className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-4">
+              Tu Actividad
+            </Text>
+            <ActivityHeatmap data={activityData} />
+          </Card>
+        ) : null}
       </ScreenScrollView>
     </Screen>
   );

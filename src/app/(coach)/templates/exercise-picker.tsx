@@ -7,6 +7,7 @@ import { EXERCISES_CATALOG } from "@/constants/exercises";
 import { Exercise, TemplateExercise } from "@/interfaces/workout";
 import * as templateBuilder from "@/utils/templateBuilder";
 import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import { Card, Chip, PressableScale, Screen, ScreenScrollView, SearchBar } from "@/components/ui";
 
 // Borrador compartido con `templates/create.tsx`. Se escribe ahí antes de
@@ -27,6 +28,7 @@ const categories = [
 ];
 
 export default function ExercisePickerSheet() {
+  const accent = useAccentTheme();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -120,7 +122,7 @@ export default function ExercisePickerSheet() {
               >
                 <SymbolView
                   name={isAlreadyAdded ? "checkmark" : "plus"}
-                  tintColor={isAlreadyAdded ? colors.brand : colors.onBrand}
+                  tintColor={isAlreadyAdded ? accent.brand : accent.onBrand}
                   size={16}
                 />
               </View>

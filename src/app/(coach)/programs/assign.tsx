@@ -12,6 +12,7 @@ import { SymbolView } from "expo-symbols";
 import { localStore } from "@/database/localStore";
 import { StudentProgram, ProgramDay, RoutineTemplate } from "@/interfaces/workout";
 import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import {
   Button,
   Card,
@@ -40,6 +41,7 @@ interface QueueItem {
 const DRAFT_KEY = "program_draft_queue";
 
 export default function AssignProgramScreen() {
+  const accent = useAccentTheme();
   const router = useRouter();
   const { studentId, studentName } = useLocalSearchParams<{
     studentId: string;
@@ -225,7 +227,7 @@ export default function AssignProgramScreen() {
             </Text>
             <View className="flex-row items-center mb-3 pb-3 border-b border-ink-800">
               <View className="w-9 h-9 rounded-full bg-brand-500/10 border border-brand-500/20 justify-center items-center mr-3">
-                <SymbolView name="person.fill" tintColor={colors.brand} size={16} />
+                <SymbolView name="person.fill" tintColor={accent.brand} size={16} />
               </View>
               <Text className="text-white text-base font-bold flex-1" numberOfLines={1}>
                 {studentName}
@@ -297,7 +299,7 @@ export default function AssignProgramScreen() {
                       {item.key === currentDayId ? (
                         <SymbolView
                           name="mappin.circle.fill"
-                          tintColor={colors.brand}
+                          tintColor={accent.brand}
                           size={13}
                           style={{ marginRight: 4 }}
                         />

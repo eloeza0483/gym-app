@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import { CoachDashboardStats, getCoachDashboardStats } from "@/utils/coachDashboard";
 import {
   Card,
@@ -24,6 +25,7 @@ function formatDaysSince(days: number | null): string {
 }
 
 export default function CoachDashboardScreen() {
+  const accent = useAccentTheme();
   const router = useRouter();
   const [stats, setStats] = useState<CoachDashboardStats | null>(null);
 
@@ -69,14 +71,14 @@ export default function CoachDashboardScreen() {
               onPress={() => router.push("/(coach)/templates/create")}
               className="flex-1 bg-ink-900 border border-ink-800 rounded-2xl px-4 py-4 items-center"
             >
-              <SymbolView name="doc.badge.plus" tintColor={colors.brand} size={20} />
+              <SymbolView name="doc.badge.plus" tintColor={accent.brand} size={20} />
               <Text className="text-white text-xs font-bold mt-2 text-center">Nueva Plantilla</Text>
             </PressableScale>
             <PressableScale
               onPress={() => router.push("/(coach)/(tabs)/students")}
               className="flex-1 bg-ink-900 border border-ink-800 rounded-2xl px-4 py-4 items-center"
             >
-              <SymbolView name="person.2.fill" tintColor={colors.brand} size={20} />
+              <SymbolView name="person.2.fill" tintColor={accent.brand} size={20} />
               <Text className="text-white text-xs font-bold mt-2 text-center">Ver Alumnos</Text>
             </PressableScale>
           </View>

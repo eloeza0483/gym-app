@@ -7,7 +7,7 @@ import { SymbolView } from "expo-symbols";
 import { CURRENT_STUDENT_ID } from "@/constants/students";
 import { WorkoutSession } from "@/interfaces/workout";
 import { findIncompleteSession } from "@/utils/workoutSession";
-import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import { TAB_BAR_CLEARANCE } from "@/theme/layout";
 
 // Ruta donde la burbuja no debe mostrarse: la propia sesión activa (se
@@ -46,6 +46,7 @@ export function ResumeWorkoutBubble() {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const accent = useAccentTheme();
   const [incompleteSession, setIncompleteSession] = useState<WorkoutSession | null>(null);
 
   useEffect(() => {
@@ -78,7 +79,7 @@ export function ResumeWorkoutBubble() {
         className="bg-ink-900 border border-brand-500/30 rounded-3xl px-5 py-4 flex-row items-center shadow-lg shadow-brand-500/20"
       >
         <View className="w-12 h-12 rounded-full bg-brand-500/15 justify-center items-center mr-4">
-          <SymbolView name="figure.strengthtraining.traditional" tintColor={colors.brand} size={22} />
+          <SymbolView name="figure.strengthtraining.traditional" tintColor={accent.brand} size={22} />
         </View>
 
         <View className="flex-1">
@@ -92,7 +93,7 @@ export function ResumeWorkoutBubble() {
         </View>
 
         <View className="w-10 h-10 rounded-full bg-brand-500 justify-center items-center ml-2">
-          <SymbolView name="play.fill" tintColor={colors.onBrand} size={14} />
+          <SymbolView name="play.fill" tintColor={accent.onBrand} size={14} />
         </View>
       </TouchableOpacity>
     </Animated.View>

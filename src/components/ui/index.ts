@@ -12,6 +12,7 @@
  * agrégala al primitivo.
  */
 
+export { ActivityHeatmap, type ActivityHeatmapProps } from "./ActivityHeatmap";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./Button";
 export { Card, type CardPadding, type CardProps, type CardRadius, type CardVariant } from "./Card";
 export { Chip, type ChipProps } from "./Chip";

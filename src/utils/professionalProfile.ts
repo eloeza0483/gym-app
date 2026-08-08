@@ -16,7 +16,7 @@ export function getProfessionalProfile(): ProfessionalProfile {
 }
 
 export function updateProfessionalProfile(
-  updates: Partial<Pick<ProfessionalProfile, "bio" | "role_id">>
+  updates: Partial<Pick<ProfessionalProfile, "bio" | "role_id" | "theme_preset">>
 ): ProfessionalProfile {
   const updated = { ...getProfessionalProfile(), ...updates };
   localStore.set("professional_profile", updated);

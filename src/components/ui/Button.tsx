@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 import { SymbolView } from "expo-symbols";
 import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import { PressableScale, type PressableScaleProps } from "./PressableScale";
 import type { SymbolName } from "./types";
 
@@ -31,35 +32,45 @@ const SIZE_STYLES: Record<
   },
 };
 
-const VARIANT_STYLES: Record<
-  ButtonVariant,
-  { container: string; label: string; iconColor: string }
-> = {
-  /** CTA. Conserva el glow cian que ya tenía el botón de "Comenzar Entrenamiento". */
-  primary: {
-    container: "bg-brand-500 shadow-lg shadow-brand-500/20",
-    label: "text-ink-950",
-    iconColor: colors.onBrand,
-  },
-  /** Acción de apoyo sobre una tarjeta (`ink-900`): se despega sin competir con el CTA. */
-  secondary: {
-    container: "bg-ink-800/80 border border-ink-700/50",
-    label: "text-neutral-300",
-    iconColor: colors.icon,
-  },
-  /** Destructivo intencionalmente contenido: rojo como tinta, no como relleno. */
-  destructive: {
-    container: "bg-red-500/10 border border-red-500/30",
-    label: "text-red-500",
-    iconColor: colors.danger,
-  },
-  /** Sin superficie: acciones de header y enlaces ("Cambiar Foto", "Cerrar"). */
-  ghost: {
-    container: "bg-transparent",
-    label: "text-brand-400",
-    iconColor: colors.brand,
-  },
-};
+/**
+ * Colores de ícono por variante. `primary`/`ghost` dependen del acento
+ * elegido por el usuario (ver `useAccentTheme`), así que se arman en el
+ * componente en vez de en un objeto de módulo — `secondary`/`destructive`
+ * siguen siendo estáticos.
+ */
+function getVariantStyles(
+  accentBrand: string,
+  accentOnBrand: string
+): Record<ButtonVariant, { container: string; label: string; iconColor: string }> {
+  return {
+    /** CTA. Conserva el glow cian que ya tenía el botón de "Comenzar Entrenamiento". */
+    primary: {
+      container: "bg-brand-500 shadow-lg shadow-brand-500/20",
+      // Color de texto real se resuelve en el componente (`labelColor`), no
+      // acá: "text-ink-950" no sirve para presets con base saturada/oscura.
+      label: "",
+      iconColor: accentOnBrand,
+    },
+    /** Acción de apoyo sobre una tarjeta (`ink-900`): se despega sin competir con el CTA. */
+    secondary: {
+      container: "bg-ink-800/80 border border-ink-700/50",
+      label: "text-neutral-300",
+      iconColor: colors.icon,
+    },
+    /** Destructivo intencionalmente contenido: rojo como tinta, no como relleno. */
+    destructive: {
+      container: "bg-red-500/10 border border-red-500/30",
+      label: "text-red-500",
+      iconColor: colors.danger,
+    },
+    /** Sin superficie: acciones de header y enlaces ("Cambiar Foto", "Cerrar"). */
+    ghost: {
+      container: "bg-transparent",
+      label: "text-brand-400",
+      iconColor: accentBrand,
+    },
+  };
+}
 
 export interface ButtonProps
   extends Omit<PressableScaleProps, "children" | "haptic"> {
@@ -92,8 +103,13 @@ export function Button({
   haptic,
   ...rest
 }: ButtonProps) {
+  const accent = useAccentTheme();
   const sizeStyle = SIZE_STYLES[size];
-  const variantStyle = VARIANT_STYLES[variant];
+  const variantStyle = getVariantStyles(accent.brand, accent.onBrand)[variant];
+  // `text-ink-950` no sirve para todos los presets (rojo/azul/etc. necesitan
+  // texto blanco sobre su base saturada) — el color del label de `primary` se
+  // resuelve en JS igual que el ícono, en vez de con una clase fija.
+  const labelColor = variant === "primary" ? accent.onBrand : undefined;
 
   return (
     <PressableScale
@@ -126,7 +142,12 @@ export function Button({
           />
         </View>
       ) : null}
-      <Text className={`${sizeStyle.label} ${variantStyle.label}`}>{label}</Text>
+      <Text
+        className={`${sizeStyle.label} ${variantStyle.label}`}
+        style={labelColor ? { color: labelColor } : undefined}
+      >
+        {label}
+      </Text>
     </PressableScale>
   );
 }

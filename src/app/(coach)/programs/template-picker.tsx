@@ -5,6 +5,7 @@ import { SymbolView } from "expo-symbols";
 import { localStore } from "@/database/localStore";
 import { RoutineTemplate } from "@/interfaces/workout";
 import { colors } from "@/theme/tokens";
+import { useAccentTheme } from "@/theme/ThemeContext";
 import { Card, EmptyState, PressableScale, Screen, ScreenScrollView, SearchBar } from "@/components/ui";
 
 // Ver `templates/exercise-picker.tsx` para el porqué de este canal (borrador
@@ -19,6 +20,7 @@ interface QueueItem {
 }
 
 export default function TemplatePickerSheet() {
+  const accent = useAccentTheme();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -113,7 +115,7 @@ export default function TemplatePickerSheet() {
                 </View>
 
                 <View className="w-8 h-8 rounded-full justify-center items-center bg-brand-500">
-                  <SymbolView name="plus" tintColor={colors.onBrand} size={16} />
+                  <SymbolView name="plus" tintColor={accent.onBrand} size={16} />
                 </View>
               </Card>
             );

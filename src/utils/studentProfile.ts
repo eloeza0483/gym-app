@@ -29,7 +29,7 @@ export function getStudentProfile(studentId: string): User | undefined {
 
 export function updateStudentProfile(
   studentId: string,
-  updates: Partial<Pick<User, "name" | "avatar_url">>
+  updates: Partial<Pick<User, "name" | "avatar_url" | "theme_preset">>
 ): User | undefined {
   const profiles = readProfiles();
   const updated = profiles.map((p) =>
