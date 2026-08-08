@@ -378,6 +378,10 @@ El predicado se evalúa contra `session.started_at`, **no contra "ahora"**: ese 
 
 El swatch de color no respondía al tap la primera vez. Causa: `<PressableScale className="flex-1 items-center justify-center">` — exactamente el gotcha que ya documenta [Primitivos de UI](#primitivos-de-ui-144): el `className` de `PressableScale` va a la `Animated.View` interna, no al `Pressable` exterior que realmente registra el toque. Sin una dimensión propia en el `Pressable`, el área táctil colapsa. Fix: tamaño explícito (`w-11 h-11`) en vez de `flex-1`, en los dos pickers (`profile.tsx` del alumno, `settings.tsx` del coach).
 
+### Segundo bug del picker: `borderWidth` descentra el check (2026-08-08)
+
+Ernesto reportó el check del swatch seleccionado ligeramente descentrado. Causa: el anillo de selección (`borderWidth: selected ? 3 : 0`) vivía en la MISMA vista que envolvía al `PressableScale` del ícono — React Native usa box-sizing tipo *border-box*, así que ese borde reduce la caja de contenido de esa vista y empuja el ícono hacia adentro, en vez de crecer hacia afuera. Fix: el anillo pasó a una vista hermana **superpuesta** (`position: "absolute"`, `pointerEvents: "none"`, inset negativo `-3`) en vez de compartir la vista con el ícono — así el tamaño del swatch no cambia al seleccionarlo. Mismo patrón en `profile.tsx` (alumno) y `settings.tsx` (coach).
+
 ### Modelo de dos anclas de texto: `Button`/`SwipeableRow` variante `primary`/`brand`
 
 `text-ink-950` (negro) funcionaba bien cuando el único acento posible era cian claro, pero rojo/azul/morado/etc. necesitan texto blanco encima. El color del label ya no es una clase fija: se resuelve en JS (`accent.onBrand`, precomputado por preset en `themePresets.ts` — cian es la única base clara del set) y se aplica con `style`, igual que el ícono.
