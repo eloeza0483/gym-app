@@ -5,16 +5,18 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from "react-native";
 import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { localStore } from "@/database/localStore";
-import { StudentProgram, ProgramDay } from "@/interfaces/workout";
+import { StudentProgram, ProgramDay, RoutineTemplate } from "@/interfaces/workout";
 import { colors } from "@/theme/tokens";
 import {
   Button,
   Card,
   EmptyState,
+  PressableScale,
   ReorderControls,
   Screen,
   ScreenHeader,
@@ -44,13 +46,66 @@ export default function AssignProgramScreen() {
     studentName: string;
   }>();
 
-  const [programName, setProgramName] = useState("");
+  // Precarga la cola actual del alumno (si ya tiene un programa activo) para
+  // que "cambiar programa" parta de lo que ya tiene, no de cero. `handleSave`
+  // siempre crea un `StudentProgram` nuevo y desactiva este — no lo edita —
+  // así que esto es solo semilla de UI, no una edición in-place.
+  const existingProgram = (
+    localStore.getObject<StudentProgram[]>("student_programs") || []
+  ).find((p) => p.student_id === studentId && p.is_active);
 
-  // Lazy initializer: limpia el borrador exactamente una vez al montar (ver
-  // el mismo razonamiento en `templates/create.tsx`).
+  const [programName, setProgramName] = useState(existingProgram?.name ?? "");
+
+  // Lazy initializer: siembra el borrador con la cola existente (si hay) y lo
+  // limpia exactamente una vez al montar (ver el mismo razonamiento en
+  // `templates/create.tsx`).
   const [queue, setQueue] = useState<QueueItem[]>(() => {
-    localStore.set(DRAFT_KEY, []);
-    return [];
+    let initialQueue: QueueItem[] = [];
+
+    if (existingProgram) {
+      const templates =
+        localStore.getObject<RoutineTemplate[]>("routine_templates") || [];
+      const days = (
+        localStore.getObject<ProgramDay[]>("program_days") || []
+      )
+        .filter((d) => d.program_id === existingProgram.id)
+        .sort((a, b) => a.day_position - b.day_position);
+
+      initialQueue = days.map((day) => {
+        const template = templates.find((t) => t.id === day.template_id);
+        return {
+          key: day.id,
+          template_id: day.template_id,
+          template_name: template?.name ?? "Plantilla eliminada",
+          exercise_count: template?.exercises?.length ?? 0,
+        };
+      });
+    }
+
+    localStore.set(DRAFT_KEY, initialQueue);
+    return initialQueue;
+  });
+
+  // Qué día de la cola ACTUAL le toca al alumno ahora mismo (mismo cálculo
+  // circular que `home.tsx`), para pintarle un indicador al coach mientras
+  // edita — no se recalcula tras abrir: si el coach reordena o borra ese día,
+  // el indicador simplemente deja de encontrar coincidencia y desaparece.
+  const [currentDayId] = useState<string | null>(() => {
+    if (!existingProgram) return null;
+
+    const days = (
+      localStore.getObject<ProgramDay[]>("program_days") || []
+    )
+      .filter((d) => d.program_id === existingProgram.id)
+      .sort((a, b) => a.day_position - b.day_position);
+
+    if (days.length === 0) return null;
+
+    const normalizedIndex =
+      (((existingProgram.current_position - 1) % days.length) + days.length) %
+      days.length;
+
+    return days[normalizedIndex].id;
   });
 
   // Recoge lo agregado en el sheet al volver — tanto por "Listo" como por
@@ -70,6 +125,19 @@ export default function AssignProgramScreen() {
   // 2. Quitar un día de la cola
   const handleRemoveDay = (index: number) => {
     setQueue((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // 2b. Vaciar la cola completa de un tiro — para cuando el coach quiere
+  // reemplazar un programa largo (ej. 7 días) en vez de quitar día por día.
+  const handleClearQueue = () => {
+    Alert.alert(
+      "Vaciar cola",
+      `Se ${queue.length === 1 ? "quitará 1 rutina" : `quitarán las ${queue.length} rutinas`} de la cola. Esta acción no se puede deshacer.`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        { text: "Vaciar", style: "destructive", onPress: () => setQueue([]) },
+      ]
+    );
   };
 
   // 3. Reordenar la cola (mover arriba / abajo)
@@ -187,6 +255,16 @@ export default function AssignProgramScreen() {
             <Text className="text-sm font-black text-white uppercase tracking-wider">
               Cola de Rutinas ({queue.length})
             </Text>
+            {queue.length > 0 ? (
+              <PressableScale
+                onPress={handleClearQueue}
+                haptic="light"
+                accessibilityRole="button"
+                className="py-2 px-1 -my-2"
+              >
+                <Text className="text-red-400 text-xs font-bold">Vaciar</Text>
+              </PressableScale>
+            ) : null}
           </View>
 
           {queue.length === 0 ? (
@@ -215,9 +293,19 @@ export default function AssignProgramScreen() {
                   </View>
 
                   <View className="flex-1 pr-2">
-                    <Text className="text-white font-bold text-sm" numberOfLines={1}>
-                      {item.template_name}
-                    </Text>
+                    <View className="flex-row items-center">
+                      {item.key === currentDayId ? (
+                        <SymbolView
+                          name="mappin.circle.fill"
+                          tintColor={colors.brand}
+                          size={13}
+                          style={{ marginRight: 4 }}
+                        />
+                      ) : null}
+                      <Text className="text-white font-bold text-sm flex-1" numberOfLines={1}>
+                        {item.template_name}
+                      </Text>
+                    </View>
                     <Text className="text-neutral-500 text-[11px] mt-0.5 font-normal">
                       {item.exercise_count}{" "}
                       {item.exercise_count === 1 ? "ejercicio" : "ejercicios"}

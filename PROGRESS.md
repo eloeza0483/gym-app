@@ -119,6 +119,10 @@ Cortes de alcance explícitos: solo ejercicios `weight_reps`; redondeo fijo a 2.
 
 **Verificado end-to-end en simulador** con la sesión real de Ana (Press de Banca 60/65/55): el ancla se prellenó sola en 65 kg desde su PR, el tope calculó 75 kg en vivo, y el input del alumno arrancó en 60 kg con la pastilla "OBJETIVO 60 KG". **El salto de escalón tras cumplirse la cadencia y el congelamiento en el tope están cubiertos por los tests unitarios, no por el simulador** — habría hecho falta viajar en el tiempo una semana.
 
+### Fix — "Cambiar Programa" no precargaba el programa existente (2026-08-08)
+
+`(coach)/programs/assign.tsx` siempre arrancaba con la cola vacía, sea alta inicial o "cambiar programa" de un alumno que ya tenía uno activo — nunca leía `student_programs`/`program_days` al montar. Ahora el lazy initializer de `queue` busca el `StudentProgram` activo del alumno y siembra la cola (y `programName`) desde ahí; si no hay programa activo, se comporta como antes (cola vacía). De paso, botón **"Vaciar"** junto al título de la cola (solo visible con ≥1 rutina, con confirmación) — para no tener que quitar de uno en uno un programa de varios días al reemplazarlo — y un ícono de pin (cian, sin texto) en el día donde el alumno está parado realmente (mismo cálculo circular que `home.tsx`), para que el coach edite con contexto de qué está a punto de saltarse. El cambio de programa sigue siendo inmediato al guardar (no hay "programado a futuro", decisión explícita — ver `HISTORY.md`). Detalle en `HISTORY.md` → *Asignación de Programa (Coach)*.
+
 ### Backlog sin romper en pasos
 
 Todo el backend (API REST + Postgres + motor de sync). Ver la bóveda: `Tareas/Proyectos/gym-app/00 - Resumen gym-app.md` § "Funcionalidades planeadas".
