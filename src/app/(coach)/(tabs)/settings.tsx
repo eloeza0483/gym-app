@@ -139,28 +139,43 @@ export default function CoachSettingsScreen() {
               {THEME_PRESET_LIST.map((preset) => {
                 const selected = preset.id === accent.presetId;
                 return (
-                  <View
-                    key={preset.id}
-                    className="w-11 h-11 rounded-full overflow-hidden"
-                    style={{
-                      backgroundColor: preset.scale[500],
-                      borderWidth: selected ? 3 : 0,
-                      borderColor: colors.textPrimary,
-                    }}
-                  >
-                    <PressableScale
-                      onPress={() => {
-                        if (isThemePresetId(preset.id)) accent.setPresetId(preset.id);
-                      }}
-                      haptic="light"
-                      accessibilityRole="button"
-                      accessibilityLabel={preset.label}
-                      className="w-11 h-11 items-center justify-center"
+                  // El anillo de selección va en una vista aparte, superpuesta: si
+                  // el `borderWidth` viviera en la misma vista que el ícono, RN
+                  // reduce su caja de contenido y el check queda descentrado.
+                  <View key={preset.id} className="w-11 h-11">
+                    <View
+                      className="w-11 h-11 rounded-full overflow-hidden"
+                      style={{ backgroundColor: preset.scale[500] }}
                     >
-                      {selected ? (
-                        <SymbolView name="checkmark" tintColor={preset.onBrand} size={16} />
-                      ) : null}
-                    </PressableScale>
+                      <PressableScale
+                        onPress={() => {
+                          if (isThemePresetId(preset.id)) accent.setPresetId(preset.id);
+                        }}
+                        haptic="light"
+                        accessibilityRole="button"
+                        accessibilityLabel={preset.label}
+                        className="w-11 h-11 items-center justify-center"
+                      >
+                        {selected ? (
+                          <SymbolView name="checkmark" tintColor={preset.onBrand} size={16} />
+                        ) : null}
+                      </PressableScale>
+                    </View>
+                    {selected ? (
+                      <View
+                        pointerEvents="none"
+                        className="rounded-full"
+                        style={{
+                          position: "absolute",
+                          top: -3,
+                          left: -3,
+                          right: -3,
+                          bottom: -3,
+                          borderWidth: 3,
+                          borderColor: colors.textPrimary,
+                        }}
+                      />
+                    ) : null}
                   </View>
                 );
               })}
