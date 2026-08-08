@@ -13,6 +13,7 @@
 Si vas a tocar… | Lee estas secciones
 ---|---
 `(student)/(tabs)/progress.tsx`, `(student)/progress/exercise/[id].tsx`, `utils/progressAggregation.ts` | [Progreso del Alumno (Paso 17)](#progreso-del-alumno-paso-17) — por qué los PRs se derivan y no se persisten, y el gotcha de `RNSVGCircle`
+`(coach)/(tabs)/dashboard.tsx`, `utils/coachDashboard.ts` | [Dashboard del Coach (Paso 18)](#dashboard-del-coach-paso-18) — por qué "necesita atención" excluye pausados y usa ventana rolling de 7 días
 `components/ui/SwipeableRow.tsx`, `SkeletonCard.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16)
 `(coach)/templates/exercise-picker.tsx`, `programs/template-picker.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16) — el borrador MMKV que los sincroniza con su pantalla padre
 `(student)/workout/active.tsx` | [Workout Mode](#workout-mode-studentworkoutactivetsx) — **la más importante, hay 5 decisiones de producto que revertirías sin querer**
@@ -259,6 +260,18 @@ Tres usos, cada uno con una decisión distinta de si el swipe reemplaza o coexis
 **Gráficas: `react-native-svg` + `expo-linear-gradient` + `react-native-gifted-charts`, dependencias nuevas.** Ninguna de las 3 existía en el repo. `react-native-gifted-charts` requiere un renderer de gradiente aunque no se use gradiente visible — se usó `expo-linear-gradient` (no `react-native-linear-gradient`, que pelea con el autolinking/prebuild de Expo). **Requiere rebuild nativo** (`npm run ios`) tras instalar, no solo recargar Metro — mismo gotcha ya documentado en `CLAUDE.md`.
 
 **Gotcha nuevo descubierto en este paso — `RNSVGCircle` duplicado tras Fast Refresh.** Al agregar `react-native-svg` a un proceso de Metro que ya llevaba varias sesiones de hot-reload abiertas, apareció `Uncaught Error: Tried to register two views with the same name RNSVGCircle` (registro de vista nativa duplicado). No es un bug de código: es el registro de vistas nativas del proceso, que vive fuera del ciclo de recarga de JS — un Fast Refresh no lo limpia. **Solución: terminar y relanzar el binario por completo** (`xcrun simctl terminate <udid> com.eloeza0483.gymapp && xcrun simctl launch <udid> com.eloeza0483.gymapp`), no alcanza con recargar la app. Si esto vuelve a pasar al instalar cualquier dependencia con componente nativo mientras Metro ya estaba corriendo, es la misma causa.
+
+---
+
+## Dashboard del Coach (Paso 18)
+
+2026-08-07. Reemplaza el stub del 👑 en `(coach)/(tabs)/dashboard.tsx` con un panel real: alumnos activos, quién entrenó esta semana, quién necesita atención, accesos rápidos. Toda la lógica vive en `src/utils/coachDashboard.ts` (funciones puras + 10 tests Jest, mismo patrón que `progressAggregation.ts` del Paso 17) — no se escribe ninguna key MMKV nueva, solo se lee `student_relations` y `workout_sessions` contra el roster fijo `STUDENTS_ROSTER`.
+
+**"Necesita atención" excluye pausados a propósito.** Un alumno con `relation.status === "paused"` puede llevar meses sin entrenar sin que aparezca en la lista — está pausado justamente *porque* no está entrenando, así que marcarlo como "necesita atención" sería ruido, no señal. La lista es solo para alumnos activos que se están cayendo del radar.
+
+**Umbral único de 7 días para dos cosas distintas.** `trainedThisWeek` ("entrenó esta semana", stat card) y el corte de "necesita atención" (`daysSinceLastSession >= 7`) usan la misma ventana rolling de 7 días desde `now`, no semana calendario/ISO (lunes-domingo). Se eligió así para no tener el corte artificial de "entrenó domingo, hoy es lunes → ya no cuenta" que produciría una semana ISO. Un alumno sin ninguna sesión completada (`daysSinceLastSession === null`) cuenta como que necesita atención — "nunca entrenó" es al menos tan urgente como "hace mucho que no entrena" — y ordena primero en la lista (`Infinity` en el sort).
+
+**Verificado con datos reales del MMKV, no con fixtures.** Al abrir el simulador para revisar la pantalla, los 3 alumnos del roster estaban "Pausado (Vencido)" (efecto colateral de probar swipe-to-pause en sesiones anteriores) — el panel mostró correctamente `0 Alumnos Activos`, `0/0 Entrenaron Esta Semana` y el empty state "Todo al día" en vez de una lista vacía sin contexto. No se forzó un cambio de estado en la sesión de verificación para no perturbar más el estado ya documentado en las notas de entorno de abajo.
 
 ---
 

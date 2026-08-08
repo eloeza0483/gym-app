@@ -10,13 +10,13 @@
 
 Expo SDK 57 (React Native 0.86) + NativeWind v4 + MMKV. **Sin backend: todo local-first vía MMKV.** Guardia de sesión por MMKV que redirige a Coach o Student al abrir.
 
-**Coach** — gestión de plantillas completa, gestión de alumnos (estado de acceso, pausa/reactivación, switch de auto-progresión, código de invitación), asignación de programas por cola. Dashboard y Ajustes son stubs.
+**Coach** — gestión de plantillas completa, gestión de alumnos (estado de acceso, pausa/reactivación, switch de auto-progresión, código de invitación), asignación de programas por cola. **Dashboard real (Paso 18, 2026-08-07):** alumnos activos, quién entrenó esta semana, quién necesita atención, accesos rápidos. Ajustes sigue siendo stub.
 
 **Student** — Home con la siguiente rutina de la cola, Workout Mode completo (registro serie por serie, descanso, animaciones, haptics), biblioteca de ejercicios de solo lectura, navegación nativa de 3 pestañas (Inicio/Progreso/Perfil), Perfil editable. **Progreso real (Paso 17, 2026-08-07):** historial de sesiones, récords personales y evolución de carga por ejercicio con gráfica.
 
 **Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 13 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). **Paso 15 cerrado (2026-08-07):** las 15 pantallas migradas a primitivos. **Paso 16 cerrado (2026-08-07):** bottom sheets nativos, swipe-to-action y skeletons.
 
-**Tests** — 55 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
+**Tests** — 65 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
 
 ---
 
@@ -79,8 +79,17 @@ Convierte el stub de 23 líneas en pantalla real. `src/utils/progressAggregation
 
 Cortes de alcance explícitos: sin pantalla de detalle de sesión individual (la lista no es tappable); `bodyweight_assisted` ignora el nivel de `assist_weight` al comparar reps. Detalle completo y el gotcha de `RNSVGCircle` tras Fast Refresh en `HISTORY.md` → *Progreso del Alumno (Paso 17)*.
 
-### Después del 17
-- **Paso 18** — Dashboard del Coach.
+### Paso 18 — Dashboard del Coach (cerrado 2026-08-07)
+
+Reemplaza el stub del 👑 con un panel real. `src/utils/coachDashboard.ts` (funciones puras + 10 tests Jest, mismo patrón que `progressAggregation.ts`) deriva de `STUDENTS_ROSTER` + `student_relations` + `workout_sessions`, sin escribir ninguna key nueva:
+
+- **Alumnos activos** y **entrenaron esta semana** (`X/Y`) — dos stat cards arriba.
+- **Necesitan atención** — alumnos *activos* (los pausados se excluyen a propósito) que llevan ≥7 días sin entrenar o nunca entrenaron, ordenados de más a menos urgente. Umbral de "esta semana"/"necesita atención" es el mismo: ventana rolling de 7 días, no semana ISO — evita el corte artificial de lunes.
+- **Accesos rápidos** — Nueva Plantilla, Ver Alumnos.
+
+Verificado en simulador con datos reales del MMKV (los 3 alumnos del roster están "Pausado (Vencido)" desde una sesión anterior de prueba de swipe → el panel correctamente muestra 0/0 y "Todo al día").
+
+### Después del 18
 - **Paso 19** — Ajustes del Coach (`ProfessionalProfile` editable).
 
 Plan detallado de los pasos 15-19: `~/.claude/plans/vectorized-stargazing-kernighan.md`
