@@ -4,11 +4,8 @@ import { useRouter, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import * as Clipboard from "expo-clipboard";
 import { localStore } from "@/database/localStore";
-import {
-  STUDENTS_ROSTER,
-  DEFAULT_STUDENT_RELATIONS,
-  DEFAULT_PROFESSIONAL_PROFILE,
-} from "@/constants/students";
+import { STUDENTS_ROSTER, DEFAULT_STUDENT_RELATIONS } from "@/constants/students";
+import { getProfessionalProfile } from "@/utils/professionalProfile";
 import { StudentProgram, ProgramDay } from "@/interfaces/workout";
 import { StudentRelation, ProfessionalProfile } from "@/interfaces/user";
 import { colors, ink, white } from "@/theme/tokens";
@@ -126,14 +123,7 @@ export default function CoachStudentsScreen() {
         Object.fromEntries(relations.map((r) => [r.student_id, r]))
       );
 
-      let storedProfile = localStore.getObject<ProfessionalProfile>(
-        "professional_profile"
-      );
-      if (!storedProfile) {
-        storedProfile = DEFAULT_PROFESSIONAL_PROFILE;
-        localStore.set("professional_profile", storedProfile);
-      }
-      setProfile(storedProfile);
+      setProfile(getProfessionalProfile());
       setIsLoading(false);
     }, [])
   );

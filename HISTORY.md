@@ -14,6 +14,7 @@ Si vas a tocar… | Lee estas secciones
 ---|---
 `(student)/(tabs)/progress.tsx`, `(student)/progress/exercise/[id].tsx`, `utils/progressAggregation.ts` | [Progreso del Alumno (Paso 17)](#progreso-del-alumno-paso-17) — por qué los PRs se derivan y no se persisten, y el gotcha de `RNSVGCircle`
 `(coach)/(tabs)/dashboard.tsx`, `utils/coachDashboard.ts` | [Dashboard del Coach (Paso 18)](#dashboard-del-coach-paso-18) — por qué "necesita atención" excluye pausados y usa ventana rolling de 7 días
+`(coach)/(tabs)/settings.tsx`, `utils/professionalProfile.ts` | [Ajustes del Coach (Paso 19)](#ajustes-del-coach-paso-19) — por qué `brand_color`/`logo_url` siguen sin UI
 `components/ui/SwipeableRow.tsx`, `SkeletonCard.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16)
 `(coach)/templates/exercise-picker.tsx`, `programs/template-picker.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16) — el borrador MMKV que los sincroniza con su pantalla padre
 `(student)/workout/active.tsx` | [Workout Mode](#workout-mode-studentworkoutactivetsx) — **la más importante, hay 5 decisiones de producto que revertirías sin querer**
@@ -272,6 +273,18 @@ Tres usos, cada uno con una decisión distinta de si el swipe reemplaza o coexis
 **Umbral único de 7 días para dos cosas distintas.** `trainedThisWeek` ("entrenó esta semana", stat card) y el corte de "necesita atención" (`daysSinceLastSession >= 7`) usan la misma ventana rolling de 7 días desde `now`, no semana calendario/ISO (lunes-domingo). Se eligió así para no tener el corte artificial de "entrenó domingo, hoy es lunes → ya no cuenta" que produciría una semana ISO. Un alumno sin ninguna sesión completada (`daysSinceLastSession === null`) cuenta como que necesita atención — "nunca entrenó" es al menos tan urgente como "hace mucho que no entrena" — y ordena primero en la lista (`Infinity` en el sort).
 
 **Verificado con datos reales del MMKV, no con fixtures.** Al abrir el simulador para revisar la pantalla, los 3 alumnos del roster estaban "Pausado (Vencido)" (efecto colateral de probar swipe-to-pause en sesiones anteriores) — el panel mostró correctamente `0 Alumnos Activos`, `0/0 Entrenaron Esta Semana` y el empty state "Todo al día" en vez de una lista vacía sin contexto. No se forzó un cambio de estado en la sesión de verificación para no perturbar más el estado ya documentado en las notas de entorno de abajo.
+
+---
+
+## Ajustes del Coach (Paso 19)
+
+2026-08-07. Reemplaza el stub de `(coach)/(tabs)/settings.tsx` (🚪 suelto sobre `TouchableOpacity`) con `ProfessionalProfile` editable: rol profesional, bio, código de invitación de solo lectura y logout con el primitivo `Button variant="destructive"`.
+
+**`brand_color`/`logo_url` quedan sin UI — recorte de alcance explícito, no olvido.** `ProfessionalProfile` (`interfaces/user.ts` §3) los modela para la marca blanca ligera, pero **ningún consumidor los lee todavía**: el lado `(student)` no tiene ningún lugar que pinte un color de acento o un logo del coach. Construir un color picker + un `ImagePicker` de logo ahora habría sido UI sin efecto visible en la app, puro trabajo especulativo — mismo criterio que llevó a derivar los PRs sin persistirlos en el Paso 17 (esquema listo, UI pospuesta hasta que exista quien lo consuma). Si se retoma, el patrón de foto de `(student)/(tabs)/profile.tsx` (`ImagePicker.launchImageLibraryAsync` + `uri` guardado tal cual, sin subir a ningún storage — no hay backend) es el que hay que replicar para `logo_url`.
+
+**Refactor pequeño incluido: `getProfessionalProfile()`/`updateProfessionalProfile()` en `utils/professionalProfile.ts`, mismo patrón que `studentProfile.ts`.** Antes de este paso, `(coach)/(tabs)/students.tsx` sembraba `DEFAULT_PROFESSIONAL_PROFILE` en MMKV inline (solo para leer `invite_code` en su banner). Como Ajustes necesitaba exactamente esa misma lectura-con-seed para poder además escribir, se centralizó en el util y `students.tsx` se actualizó para consumirlo — evita dos escritores independientes de la misma key `professional_profile` con lógica de seed potencialmente divergente. El banner de código de invitación en `students.tsx` **no se quitó**; ahora hay dos lugares para verlo (banner de alumnos + tarjeta de solo lectura en Ajustes), intencional, no duplicación accidental.
+
+**`role_id` se guarda al tocar, no con botón "Guardar" — asimetría intencional con la bio.** El toggle Entrenador/Nutriólogo llama `updateProfessionalProfile` directo en `onPress`, sin estado "dirty" ni confirmación: es una selección binaria de dos opciones visibles, no hay nada que "deshacer antes de guardar" que amerite el paso extra. La bio sí usa el patrón dirty-check + botón (idéntico a `(student)/(tabs)/profile.tsx`) porque es texto libre donde un guardado accidental a cada tecla sería ruido de escritura en MMKV.
 
 ---
 
