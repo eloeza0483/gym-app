@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Keyboard, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -12,6 +12,9 @@ import { colors } from "@/theme/tokens";
 import { useAccentTheme } from "@/theme/ThemeContext";
 import { THEME_PRESET_LIST, isThemePresetId } from "@/theme/themePresets";
 import { Button, Card, PressableScale, Screen, ScreenScrollView } from "@/components/ui";
+// SPIKE — import temporal, se borra en el commit siguiente.
+import SpikeActivity from "@/widgets/SpikeActivity";
+import type { LiveActivity } from "expo-widgets";
 
 export default function StudentProfileScreen() {
   const router = useRouter();
@@ -19,6 +22,8 @@ export default function StudentProfileScreen() {
   const [profile, setProfile] = useState<User | null>(null);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState(false);
+  // SPIKE — ref temporal, se borra en el commit siguiente.
+  const spikeActivityRef = useRef<LiveActivity<{ startedAt: number }> | null>(null);
 
   // Recarga al ganar foco (mismo patrón que home.tsx): si el alumno editó y
   // volvió a esta pantalla, o si el nombre cambió en otro lugar.
@@ -182,6 +187,44 @@ export default function StudentProfileScreen() {
                 </View>
               );
             })}
+          </View>
+        </Card>
+
+        {/* SPIKE — botones temporales, se borran en el commit siguiente. */}
+        <Card padding="sm" radius="xl">
+          <Text className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-2">
+            Spike Live Activity
+          </Text>
+          <View className="flex-row gap-2">
+            <Button
+              label="Iniciar"
+              variant="primary"
+              size="md"
+              onPress={() => {
+                try {
+                  spikeActivityRef.current = SpikeActivity.start(
+                    { startedAt: Date.now() },
+                    "gymapp:///workout/active?sessionId=spike"
+                  );
+                } catch (e) {
+                  console.warn("[spike] start falló:", e);
+                }
+              }}
+            />
+            <Button
+              label="Terminar"
+              variant="secondary"
+              size="md"
+              onPress={() => {
+                try {
+                  const live = spikeActivityRef.current ?? SpikeActivity.getInstances()[0];
+                  live?.end("immediate");
+                  spikeActivityRef.current = null;
+                } catch (e) {
+                  console.warn("[spike] end falló:", e);
+                }
+              }}
+            />
           </View>
         </Card>
 

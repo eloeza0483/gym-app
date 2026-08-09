@@ -79,6 +79,12 @@
             ]
           }
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.eloeza0483.gymapp.widgets"
+        }
       ]
     ],
     "experiments": {
