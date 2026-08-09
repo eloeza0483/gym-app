@@ -16,7 +16,7 @@ Expo SDK 57 (React Native 0.86) + NativeWind v4 + MMKV. **Sin backend: todo loca
 
 **Sistema de diseño** — Paso 14 cerrado: tokens, Inter embebida y 13 primitivos en `src/components/ui/` (barril en `index.ts` — importa siempre desde ahí). **Paso 15 cerrado (2026-08-07):** las 15 pantallas migradas a primitivos. **Paso 16 cerrado (2026-08-07):** bottom sheets nativos, swipe-to-action y skeletons. **Paso 21 cerrado (2026-08-08):** color de acento elegible por cada usuario (7 presets, Coach y Alumno independientes) vía CSS vars de NativeWind, más calendario de actividad y saludo variable en el Home del alumno.
 
-**Tests** — 106 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
+**Tests** — 118 tests (Jest + `jest-expo`), `npm test`. `tsc --noEmit` limpio.
 
 ---
 
@@ -167,25 +167,41 @@ Decisiones tomadas: la activity vive **toda la sesión** (no solo el descanso), 
 
 `expo-widgets@57.0.8` instalado y configurado en `app.json`. La UI del widget se escribe en **TSX** con `@expo/ui/swift-ui`, no en Swift. El porqué y los gotchas, en `HISTORY.md` → *Live Activity (Paso 22)*.
 
-### ⬜ Fase C — el widget real
+### ✅ Fase C — el widget real (cerrada 2026-08-09)
 
-`src/widgets/WorkoutActivity.tsx` (un solo archivo, una sola función `'widget'`) + mapper puro `src/utils/liveActivity.ts` con tests Jest. Props serializables, modo derivado de `restEndsAt !== null` (sin campo `mode`). Color de acento pasado como prop desde `useAccentTheme()` — **no hardcodear cian**, regresaría el Paso 21.
+`src/utils/liveActivity.ts` — mapper puro (`buildWorkoutActivityProps`, `buildNextLabel`, `shouldUpdateActivity`, `buildActivityDeepLink`), 12 tests Jest, sin imports de `expo-widgets` ni React. `src/widgets/WorkoutActivity.tsx` — un solo archivo, una sola función `'widget'`, props serializables, modo derivado de `restEndsAt !== null` (sin campo `mode`). Color de acento pasado desde `useAccentTheme()` vía props (`accentColor`/`onAccentColor`) — no hardcodeado.
 
-**Pendiente de layout detectado en el spike:** el reloj mostró `1:--` en vez de `1:23`. Es SwiftUI enmascarando dígitos cuando el `Text` de timer no tiene ancho reservado suficiente. Resolver con `monospacedDigit()` y un frame explícito.
+El bug `1:--` del spike (SwiftUI enmascarando dígitos sin ancho reservado) se resolvió con `monospacedDigit()` + `frame({ width })` explícito en los 3 tamaños de reloj (banner/compacto/expandido). **Los anchos (150/46/90pt) son una primera estimación, no verificada visualmente todavía** — no hubo rebuild nativo en este paso; confirmar en simulador cuando la Fase D deje la activity enganchada de verdad (hoy no hay ningún botón, ni siquiera temporal, que la dispare).
 
-Al empezar C: **borrar `src/widgets/SpikeActivity.tsx` y los botones temporales de `(student)/(tabs)/profile.tsx`** (están marcados con comentarios `SPIKE`).
+Borrados `src/widgets/SpikeActivity.tsx` y los botones temporales de `(student)/(tabs)/profile.tsx` (los `SPIKE` del spike).
 
-### ⬜ Fase D — enganches
+Detalle de decisiones (por qué el mapper resuelve nombres de ejercicio internamente en vez de recibirlos ya resueltos, y qué se dejó fuera del widget) en `HISTORY.md` → *Live Activity (Paso 22)*.
 
-Hook `src/hooks/useWorkoutLiveActivity.ts` (instancia en un ref, adopta vía `getInstances()` antes de `start()`, todo en try/catch). Enganches en `active.tsx`: estado nuevo `restStartedAt`, extraer `clearRest()` de los tres sitios que hoy limpian el descanso, y `end()` en `handleFinish`/`handleDiscard`. **Volver atrás sin terminar NO debe matar la activity** — es la contraparte del invariante que hace funcionar la burbuja de reanudar. Recuperación de huérfanas en `(student)/_layout.tsx` cruzando `getInstances()` con `findIncompleteSession()`.
+### ✅ Fase D — enganches (cerrada 2026-08-09, verificada en simulador Y en dispositivo físico)
 
-### ⬜ Fase E — docs
+Hook `src/hooks/useWorkoutLiveActivity.ts` (instancia en un ref, adopta vía `getInstances()` antes de `start()`, todo en try/catch). Enganches en `active.tsx`: estado nuevo `restStartedAt`, `clearRest()` extraído de los tres sitios que limpiaban el descanso por separado, `activityProps` armado con `buildWorkoutActivityProps()` desde el mismo `restContext` capturado (no recalculado), y `liveActivity.end()` en `handleFinish`/`handleDiscard`. **Volver atrás con "Salir" NO llama a `end()`** — es la contraparte del invariante que hace funcionar la burbuja de reanudar, verificado en simulador. Recuperación de huérfanas en `(student)/_layout.tsx`: si no hay ninguna `WorkoutSession` incompleta, cualquier instancia de `WorkoutActivity.getInstances()` que siga viva se termina — no hace falta cruzar por id porque el modelo solo admite una sesión incompleta a la vez.
+
+`npx tsc --noEmit` limpio, 118 tests verdes.
+
+**Verificación visual completada el 2026-08-09** tras el rebuild nativo pendiente (`npm run ios`): la Live Activity real (`WorkoutActivity`, no la vieja `SPIKE`) aparece en la pantalla bloqueada del simulador con el descanso corriendo. Se ajustó el padding del banner de `4pt` uniforme a `16pt`/`14pt` (horizontal/vertical) en `src/widgets/WorkoutActivity.tsx` — el contenido quedaba pegado al borde. Los 3 anchos de reloj (150/46/90pt) de la Fase C también quedaron confirmados de paso.
+
+**Build para dispositivo físico (iPhone de Ernesto) — bloqueado y resuelto el mismo día.** `expo run:ios --device` fallaba con `Cannot create a iOS App Development provisioning profile... Personal development teams... do not support Push Notifications`. Causa: `expo-widgets` agrega el entitlement `aps-environment` (push) **incondicionalmente** — bug del plugin, ignora la opción `enablePushNotifications` (nunca configurada acá). Cuentas de Apple Developer personales no soportan esa capability. Fix: plugin local `plugins/withoutPushEntitlement.js` que borra `aps-environment` del `.entitlements`, agregado en `app.json` **antes** de `expo-widgets` en el array — el orden de ejecución real de los mods de Expo resultó invertido respecto al de registro (ver `HISTORY.md` para el detalle, contraintuitivo). Tras `expo prebuild --clean -p ios`, build y arranque en el teléfono exitosos. Detalle completo en `HISTORY.md` → *Live Activity (Paso 22)*.
+
+### ✅ Fase E — docs (cerrada 2026-08-09)
+
+`HISTORY.md` ya tenía el detalle de las Fases C/D/rebuild físico. Se agregó a `CLAUDE.md` el gotcha del orden de ejecución de mods de `expo-config-plugins` (el plugin que borra `aps-environment` debe registrarse **antes** de `"expo-widgets"` en el array, no después — contraintuitivo). **Con esto el Paso 22 queda cerrado end-to-end**, verificado en simulador y en el iPhone físico de Ernesto.
 
 ---
 
 ## ⚠️ Notas de entorno vigentes
 
 **Simulador (2026-08-08, tras el spike del Paso 22):** el permiso de Live Activities **ya está concedido** para `com.eloeza0483.gymapp` (iOS lo pide la primera vez, en la pantalla bloqueada). No hay que volver a concederlo salvo que se borre la app del simulador. La sesión quedó con rol **Alumno** (Ana Morales), no Coach.
+
+**Simulador (2026-08-09, tras verificar el código de la Fase D):** hay una Live Activity **`SPIKE` huérfana pegada en la pantalla bloqueada** (`41:--`, el bug de dígitos enmascarados de la Fase B), residuo del binario viejo — no la toca la recuperación de huérfanas de la Fase D porque es de otro `LiveActivityFactory` (nombre `"Spike"`, no `"WorkoutActivity"`), ese código ya no existe en `src/`. Se resuelve sola con el rebuild nativo pendiente (nueva instalación del `.app`, la Live Activity vieja no sobrevive a una desinstalación) — no hace falta borrar la app a mano solo por esto. La sesión de Ana también tiene, además de la real de auto-progresión, **la sesión vacía "Pecho Fuerza" (0 series) que ya documentaba el Paso 20** todavía incompleta — sirvió para probar "Salir sin terminar" de la Fase D sin tocar la sesión real; se puede descartar desde la app cuando estorbe.
+
+**Simulador (2026-08-09, después del rebuild):** el simulador se puede quedar **`Shutdown` con la ventana de Simulator.app todavía abierta** (pantalla en negro, no bootea sola). Diagnóstico: `xcrun simctl list devices | grep -i booted` no muestra nada aunque el proceso `Simulator.app` siga vivo. Fix: `xcrun simctl boot <UDID>` y relanzar la app con `xcrun simctl launch <UDID> com.eloeza0483.gymapp` — no hace falta cerrar/reabrir Simulator.app.
+
+**Herramienta de automatización del simulador (2026-08-09):** el espacio de coordenadas de `tap`/`swipe` de la herramienta MCP es en **puntos** (402×874 en el iPhone 17 Pro), no en píxeles de la captura de pantalla (que viene a ~2.28x esa escala). Usar coordenadas de píxel directamente hace que los taps no lleguen a ningún elemento sin dar error. Llamar `attach` primero reporta el espacio de coordenadas correcto para convertir.
 
 **Metro tras instalar `expo-widgets` (2026-08-08):** hay que reiniciar con `npx expo start --clear`. Detalle del porqué en `HISTORY.md` → *Live Activity (Paso 22)*.
 

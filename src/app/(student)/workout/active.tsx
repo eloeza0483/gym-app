@@ -51,6 +51,12 @@ import { colors, ink, setTypeColors } from "@/theme/tokens";
 import { useAccentTheme } from "@/theme/ThemeContext";
 import { InterFamily } from "@/theme/fonts";
 import { safeHaptic } from "@/utils/haptics";
+import { useWorkoutLiveActivity } from "@/hooks/useWorkoutLiveActivity";
+import {
+  WorkoutActivityCurrentStep,
+  WorkoutActivityRestTarget,
+  buildWorkoutActivityProps,
+} from "@/utils/liveActivity";
 
 const DEFAULT_REST_SECONDS = 60;
 const REST_PRESETS = [30, 60, 90, 120];
@@ -238,6 +244,12 @@ export default function ActiveWorkoutScreen() {
     Record<string, SessionSet[] | undefined>
   >({});
   const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
+  // Inicio del descanso activo — junto con `restEndsAt` forma el rango que
+  // necesita la Live Activity (`Text(timerInterval:)` de SwiftUI cuenta
+  // sola, pero necesita ambos extremos). No existía antes de la Fase D
+  // porque nada en pantalla lo necesitaba (el reloj de descanso ya se
+  // calcula solo con `restEndsAt` + `nowTick`).
+  const [restStartedAt, setRestStartedAt] = useState<number | null>(null);
   // Qué serie va a quedar activa cuando termine el descanso, capturado al
   // iniciar el descanso — no se recalcula en vivo porque el avance
   // automático (retrasado 260ms) mueve el puntero mientras el descanso
@@ -363,13 +375,23 @@ export default function ActiveWorkoutScreen() {
     ? Math.max(0, (restEndsAt - nowTick) / 1000)
     : 0;
 
+  // Único punto que limpia el descanso — los 3 sitios que antes lo hacían
+  // por separado (este auto-cierre, el gesto de cerrar el modal, "Saltar
+  // Descanso") ahora pasan por acá, para que `restStartedAt` nunca quede
+  // desincronizado de `restEndsAt`/`restContext` (la Fase D lo agregó como
+  // parte del rango que necesita la Live Activity).
+  const clearRest = () => {
+    setRestEndsAt(null);
+    setRestContext(null);
+    setRestStartedAt(null);
+  };
+
   // Cuando el descanso llega a 0 solo, se cierra la pantalla de descanso
   // sola y avisa con un haptic — "Saltar" es la salida manual, esta es la
   // salida por tiempo cumplido.
   useEffect(() => {
     if (restEndsAt && nowTick >= restEndsAt) {
-      setRestEndsAt(null);
-      setRestContext(null);
+      clearRest();
       safeHaptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
     }
   }, [nowTick, restEndsAt]);
@@ -497,7 +519,9 @@ export default function ActiveWorkoutScreen() {
         restOverrideSeconds ??
         restSecondsByExercise[group.sessionExercise.exercise_id] ??
         DEFAULT_REST_SECONDS;
-      setRestEndsAt(Date.now() + restSeconds * 1000);
+      const restStartedAtValue = Date.now();
+      setRestStartedAt(restStartedAtValue);
+      setRestEndsAt(restStartedAtValue + restSeconds * 1000);
 
       // Se retrasa el avance para que el pop del botón de completar se vea
       // antes de que la tarjeta cambie de serie — si no, React agrupa ambos
@@ -594,6 +618,7 @@ export default function ActiveWorkoutScreen() {
     const doFinish = () => {
       if (!sessionId) return;
       finishWorkoutSession(sessionId);
+      liveActivity.end();
       router.back();
     };
 
@@ -623,6 +648,7 @@ export default function ActiveWorkoutScreen() {
           onPress: () => {
             if (!sessionId) return;
             discardWorkoutSession(sessionId);
+            liveActivity.end();
             router.back();
           },
         },
@@ -658,6 +684,65 @@ export default function ActiveWorkoutScreen() {
     () => (currentGroup?.sets ?? []).filter((s) => s.is_completed),
     [currentGroup]
   );
+
+  // Live Activity (Paso 22, Fase D). `restTarget` reusa el mismo puntero
+  // capturado (`restContext`) que ya arma el texto "Siguiente: Serie X de Y"
+  // del modal de descanso — no se recalcula acá, mismo invariante que evita
+  // el bug de "puntero una serie adelantado" documentado en HISTORY.md.
+  const activityCurrentStep: WorkoutActivityCurrentStep | null =
+    currentExerciseId && currentSet
+      ? { exerciseId: currentExerciseId, positionInExercise, totalInExercise }
+      : null;
+  const activityRestTarget: WorkoutActivityRestTarget | null =
+    restEndsAt !== null && restContext
+      ? restTargetStep
+        ? {
+            exerciseId: restTargetStep.group.sessionExercise.exercise_id,
+            setNumber: restTargetStep.set.set_number,
+            originExerciseId: restContext.originExerciseId,
+          }
+        : null
+      : null;
+
+  const activityProps = useMemo(() => {
+    if (!session) return null;
+    return buildWorkoutActivityProps({
+      routineName: session.name,
+      startedAt: session.started_at,
+      restStartedAt,
+      restEndsAt,
+      currentStep: activityCurrentStep,
+      restTarget: activityRestTarget,
+      completedSets: stats.completedSets,
+      totalSets: stats.totalSets,
+      accentColor: accent.brand,
+      onAccentColor: accent.onBrand,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    session?.name,
+    session?.started_at,
+    restStartedAt,
+    restEndsAt,
+    activityCurrentStep?.exerciseId,
+    activityCurrentStep?.positionInExercise,
+    activityCurrentStep?.totalInExercise,
+    activityRestTarget?.exerciseId,
+    activityRestTarget?.setNumber,
+    activityRestTarget?.originExerciseId,
+    stats.completedSets,
+    stats.totalSets,
+    accent.brand,
+    accent.onBrand,
+  ]);
+
+  // Solo iOS: `expo-widgets` no tiene módulo nativo en Android, y el hook ya
+  // envuelve todo en try/catch por si acaso, pero ni vale la pena intentarlo.
+  const liveActivity = useWorkoutLiveActivity({
+    enabled: Platform.OS === "ios",
+    sessionId,
+    props: activityProps,
+  });
 
   useEffect(() => {
     const isDone = currentSet?.is_completed ?? false;
@@ -1035,10 +1120,7 @@ export default function ActiveWorkoutScreen() {
         visible={restEndsAt !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => {
-          setRestEndsAt(null);
-          setRestContext(null);
-        }}
+        onRequestClose={clearRest}
       >
         <Screen edges={["top", "left", "right", "bottom"]}>
           <View className="flex-1 items-center justify-between px-8 py-8">
@@ -1070,10 +1152,7 @@ export default function ActiveWorkoutScreen() {
               label="Saltar Descanso"
               variant="secondary"
               size="md"
-              onPress={() => {
-                setRestEndsAt(null);
-                setRestContext(null);
-              }}
+              onPress={clearRest}
             />
           </View>
         </Screen>

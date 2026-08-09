@@ -80,6 +80,7 @@
           }
         }
       ],
+      "./plugins/withoutPushEntitlement.js",
       [
         "expo-widgets",
         {
