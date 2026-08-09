@@ -18,6 +18,7 @@ Si vas a tocar… | Lee estas secciones
 `(coach)/progression/*`, `utils/progression.ts` | [Auto-Progresión (Paso 20)](#auto-progresión-paso-20) — **el modelo de dos anclas y por qué el escalón se consume al TERMINAR la sesión**
 `src/theme/ThemeContext.tsx`, `themePresets.ts`, `tailwind.config.js` (escala `brand`) | [Color de Acento Personal (Paso 21)](#color-de-acento-personal-paso-21) — **por qué `className` no se tocó y el bug de `flex-1` en `PressableScale`**
 `(student)/(tabs)/home.tsx` (heatmap/saludo) | [Color de Acento Personal (Paso 21)](#color-de-acento-personal-paso-21)
+`src/widgets/*`, `utils/liveActivity.ts`, `hooks/useWorkoutLiveActivity.ts` | [Live Activity (Paso 22)](#live-activity-de-la-sesión-paso-22) — **por qué no se escribe Swift, y los 3 gotchas que costaron una tarde**
 `components/ui/SwipeableRow.tsx`, `SkeletonCard.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16)
 `(coach)/templates/exercise-picker.tsx`, `programs/template-picker.tsx` | [Patrones móviles (Paso 16)](#patrones-móviles-paso-16) — el borrador MMKV que los sincroniza con su pantalla padre
 `(student)/workout/active.tsx` | [Workout Mode](#workout-mode-studentworkoutactivetsx) — **la más importante, hay 5 decisiones de producto que revertirías sin querer**, [Auto-Progresión (Paso 20)](#auto-progresión-paso-20)
@@ -403,6 +404,40 @@ Fix del 2026-08-08 (reportado por Ernesto en dispositivo físico, no en simulado
 **Por qué el techo (no un tamaño fijo ni "lo más grande posible"):** las filas son siempre 7 (días de la semana) sin importar cuántas columnas (semanas) haya — el ancho y el alto de la tarjeta son ejes independientes. Eso significa que "llenar el ancho" y "cuadritos grandes" están en tensión real cuando el ancho disponible es generoso: llenarlo con pocas columnas agranda el cuadrito y sube la altura. La resolución fue agregar columnas (más historial, gratis) en vez de agrandar el cuadrito — llena el ancho sin tocar la altura.
 
 Month labels (fila superior) y day labels (L/M/V a la izquierda) se agregaron en la misma pasada — no existían en la v1. El label de mes usa posición absoluta (`position: "absolute"`) en vez de una celda con `width: cellSize`: el texto ("ago") no cabe en un cuadrito angosto de 14px y envolvía a dos líneas si se le daba ese ancho como caja.
+
+---
+
+## Live Activity de la sesión (Paso 22)
+
+2026-08-08, **en curso** — solo la fase de spike está cerrada. El estado y lo que falta viven en `PROGRESS.md`; acá va lo que no se deduce del código.
+
+### No se escribe Swift — y el paquete "obvio" es el equivocado
+
+La primera investigación apuntó a **`@bacons/apple-targets`** (ojo: `@bacons/expo-apple-targets` no existe en npm, es un nombre inventado fácil de repetir). Quedó descartado: Expo tiene un paquete propio, **`expo-widgets`**, estable desde SDK 56. Genera el widget extension en el prebuild y expone `createLiveActivity`; **la UI del widget se escribe en TSX** con `@expo/ui/swift-ui`, no en Swift. Si alguien vuelve a plantear "hay que escribir un widget en Swift", esto ya se resolvió.
+
+El `babel-preset-expo` **ya trae** el plugin que lo hace funcionar (`widgets-plugin`), y se auto-activa cuando `expo-widgets` resuelve. También excluye ya las funciones `'widget'` del React Compiler, así que `reactCompiler: true` no estorba.
+
+### Cómo viaja el widget al proceso nativo (esto explica los 3 gotchas)
+
+El plugin de babel busca funciones con la directiva `'widget'` y **las reemplaza por un string** con el código de la función. Ese string viaja a nativo en runtime y se evalúa en un **`JSContext` aparte**, contra `ExpoWidgets.bundle` (un bundle JS propio de la extensión, ~148 KB), **no** contra el bundle de la app.
+
+Consecuencia de diseño: la función `'widget'` es una caja cerrada tipo worklet. Solo ve sus `props` y su `environment`. **Sin imports, sin closures sobre variables del módulo, sin MMKV.** Todo lo que pinte tiene que llegar como prop serializable. Por eso el widget real va en un solo archivo con una sola función, sin factorizar los dos modos en helpers.
+
+### Los tres gotchas
+
+- **⚠️ Caché de Metro tras instalar `expo-widgets`.** El plugin solo se activa cuando `expo-widgets` resuelve, pero `babel.config.js` usa `api.cache(true)` y la caché de Metro se sembró antes de instalarlo. Resultado: la función llegaba **sin stringificar** y `createLiveActivity` tronaba con `ArgumentCastException: The 2nd argument cannot be cast to type String`. El error apunta a la línea del `createLiveActivity` y parece un bug de tipos; no lo es. **Reiniciar Metro con `npx expo start --clear`.** Costó una vuelta entera de depuración.
+
+- **NativeWind NO es un problema — se creyó que sí.** El plan original lo tenía como riesgo principal: `babel.config.js` pone `jsxImportSource: "nativewind"` global, y el widget se evalúa en un contexto sin el jsx-runtime de NativeWind. Descartado leyendo el output real de babel: el plugin stringifica en el `exit` del nodo, así que el string queda con `_jsx`/`_jsxs`/`Text`/`VStack` **desnudos**, que el `JSContext` resuelve desde su propio `globalThis` (el bundle de la extensión hace `Object.assign(globalThis, {...})`). El `require("react-native-css-interop/jsx-runtime")` se queda a nivel de módulo y **nunca entra al string**. No hace falta pragma ni bloque `overrides` en babel.
+
+- **Escribir `@jsxImportSource` dentro de un comentario rompe `tsc`.** TypeScript lo toma como pragma real aunque esté en medio de una frase en prosa (y con backticks alrededor produce el error surrealista `module path 'react\`/jsx-runtime'`). Si hay que mencionar esa directiva en un comentario, escribirla partida o describirla en palabras.
+
+### La limitación que no tiene arreglo sin backend
+
+La API real es `start(props, url)` y `update(props)` — **`start()` no acepta `staleDate`**, contra lo que asumió el plan. Cuando el descanso llega a cero con la app suspendida, el widget se queda en `00:00` hasta que la app despierte: cambiar de modo requiere que JS llame `update()`, y los timers de RN no corren suspendidos. No hay forma de atenuar el contenido viejo. El arreglo real necesita push APNs, y no hay backend. **Se acepta.** No construir un listener de `AppState` para taparlo — hoy no existe ninguno en todo `src/`, y es más maquinaria de la que el síntoma justifica.
+
+### Lo que hizo viable la feature
+
+El descanso ya era **deadline-based** desde el Paso 6: `restEndsAt` (`active.tsx:240`) es un epoch absoluto, no un contador que decrementa. Eso mapea 1:1 con `Text(timerInterval:)`, así que el widget cuenta solo sin JS corriendo. Si alguien "simplifica" el descanso a un contador que resta segundos, rompe la Live Activity además de lo que ya documenta la sección de Workout Mode.
 
 ---
 

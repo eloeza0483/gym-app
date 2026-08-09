@@ -149,16 +149,45 @@ Todo el backend (API REST + Postgres + motor de sync). Ver la bóveda: `Tareas/P
 
 **Descubribilidad del swipe (feedback de Ernesto, 2026-08-07):** las filas con `SwipeableRow` (plantillas, alumnos, cola de rutinas) no tienen ninguna pista visual de que se pueden deslizar — sin chevron, sin borde asomado, nada. Ernesto probó la app tras el cierre del Paso 16 y no encontró la acción hasta que se le explicó. Antes de dar el patrón por bueno en más pantallas, considerar algún indicio visual (ej. un borde/sombra sutil a la derecha de la tarjeta, o un peek de 4-6px del color del `tone`).
 
-**Notificación persistente + acceso directo durante el entrenamiento (pedido de Ernesto, 2026-08-08).** Con la sesión de Workout Mode abierta, quiere un temporizador visible constantemente (probablemente el descanso, no solo la duración total) y una forma rápida de volver a la sesión desde fuera de la app. Investigado pero **no iniciado**:
+**Android: notificación persistente con temporizador — pendiente real, no opcional.** Ernesto pidió la feature para las dos plataformas; esta rama solo cubre iOS. El mecanismo en Android es otro (foreground service + notificación con `setUsesChronometer(true)`), y **no se investigó ninguna librería concreta para SDK 57 todavía**. Rama aparte cuando llegue.
 
-- **iOS: Live Activity** (ActivityKit) — tarjeta en pantalla bloqueada/Dynamic Island con reloj que corre solo en background (`Text(timerInterval:)`), `widgetURL` abre `gymapp://` (el scheme ya existe en `app.json`) directo a `workout/active`. Requiere un **Widget Extension** nuevo (target Xcode separado, en Swift) — con Expo CNG eso es un config plugin, candidato **`@bacons/apple-targets`** (ojo: no es `expo-apple-targets`, ese nombre no existe en npm). Verificado 2026-08-08: v5.0.0, publicado 2026-07-17, peer dep `expo: ">=52"` — compatible con SDK 57 en el papel, sin probar en este repo todavía. Mínimo iOS 16.1, sí se prueba en simulador.
-- **Android: sin equivalente ni paquete identificado todavía.** El mecanismo nativo es un foreground service + notificación con `setUsesChronometer(true)`; no se investigó ninguna librería concreta para SDK 57 — **pendiente real, Ernesto la pidió explícitamente, no es opcional/nice-to-have solo-iOS.**
-- Camino intermedio más barato si se quiere algo ya: notificación local de `expo-notifications` al terminar el descanso (vibra, sin reloj visible ni deep link bonito) — resuelve el aviso pero no el "ver el tiempo corriendo" ni el acceso directo.
-- Aún sin decidir qué reloj mostrar (descanso vs. duración total vs. ambos) ni si se ataca iOS primero y Android después o en paralelo.
+---
+
+## 🔨 En curso — Paso 22: Live Activity de la sesión (iOS)
+
+**Rama `feat/ios-live-activity`** (sale de `init`, que es la rama real — `main` está abandonada en 3 commits). Plan completo: `~/.claude/plans/aseguremos-nos-de-hacer-vast-eclipse.md`.
+
+Ernesto pidió que, con una sesión de Workout Mode abierta, haya una notificación persistente con temporizador y acceso directo para volver. Hoy el único acceso es `ResumeWorkoutBubble`, que solo existe *dentro* de la app.
+
+Decisiones tomadas: la activity vive **toda la sesión** (no solo el descanso), muestra tiempo transcurrido y cambia a cuenta regresiva al descansar; **iOS primero**; **spike antes que feature** para poder abandonar barato.
+
+### ✅ Fase B — spike (commit `89eecbc`, compuerta pasada)
+
+**Se puede hacer, y sin escribir Swift.** Verificado en simulador: la Live Activity aparece en la pantalla bloqueada con un contador que avanza **con la app suspendida y el teléfono bloqueado**. Ese tick es nativo (`Text(timerInterval:)` de SwiftUI), que es la propiedad de la que depende toda la feature.
+
+`expo-widgets@57.0.8` instalado y configurado en `app.json`. La UI del widget se escribe en **TSX** con `@expo/ui/swift-ui`, no en Swift. El porqué y los gotchas, en `HISTORY.md` → *Live Activity (Paso 22)*.
+
+### ⬜ Fase C — el widget real
+
+`src/widgets/WorkoutActivity.tsx` (un solo archivo, una sola función `'widget'`) + mapper puro `src/utils/liveActivity.ts` con tests Jest. Props serializables, modo derivado de `restEndsAt !== null` (sin campo `mode`). Color de acento pasado como prop desde `useAccentTheme()` — **no hardcodear cian**, regresaría el Paso 21.
+
+**Pendiente de layout detectado en el spike:** el reloj mostró `1:--` en vez de `1:23`. Es SwiftUI enmascarando dígitos cuando el `Text` de timer no tiene ancho reservado suficiente. Resolver con `monospacedDigit()` y un frame explícito.
+
+Al empezar C: **borrar `src/widgets/SpikeActivity.tsx` y los botones temporales de `(student)/(tabs)/profile.tsx`** (están marcados con comentarios `SPIKE`).
+
+### ⬜ Fase D — enganches
+
+Hook `src/hooks/useWorkoutLiveActivity.ts` (instancia en un ref, adopta vía `getInstances()` antes de `start()`, todo en try/catch). Enganches en `active.tsx`: estado nuevo `restStartedAt`, extraer `clearRest()` de los tres sitios que hoy limpian el descanso, y `end()` en `handleFinish`/`handleDiscard`. **Volver atrás sin terminar NO debe matar la activity** — es la contraparte del invariante que hace funcionar la burbuja de reanudar. Recuperación de huérfanas en `(student)/_layout.tsx` cruzando `getInstances()` con `findIncompleteSession()`.
+
+### ⬜ Fase E — docs
 
 ---
 
 ## ⚠️ Notas de entorno vigentes
+
+**Simulador (2026-08-08, tras el spike del Paso 22):** el permiso de Live Activities **ya está concedido** para `com.eloeza0483.gymapp` (iOS lo pide la primera vez, en la pantalla bloqueada). No hay que volver a concederlo salvo que se borre la app del simulador. La sesión quedó con rol **Alumno** (Ana Morales), no Coach.
+
+**Metro tras instalar `expo-widgets` (2026-08-08):** hay que reiniciar con `npx expo start --clear`. Detalle del porqué en `HISTORY.md` → *Live Activity (Paso 22)*.
 
 **Simulador (2026-08-08, tras verificar el Paso 20):** el estado quedó **listo para probar auto-progresión sin montar nada**:
 - Plantilla **"Pecho Fuerza"** (1 ejercicio: Press de Banca con Barra, 3 series) asignada a Ana Morales como su programa activo. Su Home ya **no** está en empty state.
