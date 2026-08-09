@@ -390,6 +390,20 @@ Ernesto reportó el check del swatch seleccionado ligeramente descentrado. Causa
 
 `getActivityByDate()` (`progressAggregation.ts`) reutiliza `getSessionHistory()` del Paso 17 en vez de leer `workout_sessions` de cero — filtra `totalSets === 0` a propósito, para no contar la sesión completada vacía del 2026-08-08 (residuo de prueba documentado en `PROGRESS.md`) como día entrenado. El saludo (`getGreeting()` en `home.tsx`) es una función pura sin estado, sin persistencia — se recalcula en cada render.
 
+### `ActivityHeatmap` — por qué el cuadrito tiene techo en vez de tamaño fijo o "llenar como sea"
+
+Fix del 2026-08-08 (reportado por Ernesto en dispositivo físico, no en simulador): la tarjeta se montaba sobre `ResumeWorkoutBubble` cuando había una sesión pendiente. Iteración en vivo, varias vueltas:
+
+1. **Cuadrito fijo de 14px (`weeks=12` sobre ancho fijo)** — la versión original del Paso 21. Ancho de tarjeta no se llenaba (dejaba ~1/3 vacío en pantallas anchas).
+2. **Llenar el 100% del ancho variando el cuadrito según `containerWidth`** — resolvía el ancho, pero en el iPhone de Ernesto el cuadrito resultante (~22-32px según el ancho real disponible) hacía la tarjeta demasiado alta.
+3. **Cuadrito fijo grande (22px), semanas acotadas 6-8, sin forzar el ancho** — a Ernesto le gustó *visualmente* junto a la burbuja en ese momento, pero seguía sin llenar el ancho completo (mismo problema que la v1, solo que con cuadritos más grandes) y en un dispositivo real con una rutina de varios ejercicios (que empuja todo más abajo que la demo de 1 ejercicio de Ana) la tarjeta volvía a montarse sobre la burbuja.
+4. **Encontrada la causa real, en paralelo:** `SCROLL_BOTTOM_INSET` (`src/theme/layout.ts`) estaba subestimado desde su creación en el Paso 16 — el `+40` sobre `TAB_BAR_CLEARANCE` nunca cubrió la altura real de la burbuja (~80px) ni `insets.bottom` (hasta ~34px en dispositivos con home indicator, que la burbuja sí suma a su propia posición pero este padding no). Subido a `+120`. **Esto solo importa si el usuario scrollea hasta el fondo** — no cambia nada en la posición de reposo al abrir la pantalla, que es lo que Ernesto veía primero.
+5. **Versión final:** `computeGridLayout()` llena el ancho al 100% (parte de `PREFERRED_WEEKS=8` y calcula el cuadrito exacto para ese ancho) pero nunca deja que el cuadrito supere `MAX_CELL_SIZE=14` — si excede el techo, agrega columnas (más meses de historial) en vez de agrandar el cuadrito. El ancho lleno manda; la altura de la tarjeta (7 filas fijas, así que depende 100% del tamaño de cuadrito) nunca sube del valor que Ernesto ya validó como "cabe sin scroll". `Card` bajó de `padding="lg"` a `"sm"` y los márgenes internos (título, texto de días activos) se recortaron también, en el mismo espíritu de compactar.
+
+**Por qué el techo (no un tamaño fijo ni "lo más grande posible"):** las filas son siempre 7 (días de la semana) sin importar cuántas columnas (semanas) haya — el ancho y el alto de la tarjeta son ejes independientes. Eso significa que "llenar el ancho" y "cuadritos grandes" están en tensión real cuando el ancho disponible es generoso: llenarlo con pocas columnas agranda el cuadrito y sube la altura. La resolución fue agregar columnas (más historial, gratis) en vez de agrandar el cuadrito — llena el ancho sin tocar la altura.
+
+Month labels (fila superior) y day labels (L/M/V a la izquierda) se agregaron en la misma pasada — no existían en la v1. El label de mes usa posición absoluta (`position: "absolute"`) en vez de una celda con `width: cellSize`: el texto ("ago") no cabe en un cuadrito angosto de 14px y envolvía a dos líneas si se le daba ese ancho como caja.
+
 ---
 
 ## Diseño de datos y backend (Especificación)

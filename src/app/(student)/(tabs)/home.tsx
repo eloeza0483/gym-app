@@ -230,8 +230,8 @@ export default function StudentHomeScreen() {
         )}
 
         {!isLoading ? (
-          <Card padding="lg" radius="xl" className="mt-4">
-            <Text className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-4">
+          <Card padding="sm" radius="xl" className="mt-4">
+            <Text className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-2">
               Tu Actividad
             </Text>
             <ActivityHeatmap data={activityData} />

@@ -133,11 +133,28 @@ Tres pedidos de Ernesto en una sesión: color de la app elegible por cada usuari
 
 Detalle de la arquitectura de color (CSS vars de NativeWind, por qué `className` no necesitó tocarse, y el bug de `flex-1` en `PressableScale` que costó encontrar) en `HISTORY.md` → *Color de Acento Personal (Paso 21)*.
 
+### Fix — `ActivityHeatmap` se montaba sobre `ResumeWorkoutBubble` (2026-08-08)
+
+Reportado por Ernesto en su iPhone físico, no en simulador: con una rutina de varios ejercicios asignada (empuja el resto de la pantalla más abajo que la rutina de 1 ejercicio de Ana con la que se probó el Paso 21), la tarjeta "Tu Actividad" quedaba tapada por la burbuja flotante de "Continuar Entrenamiento", incluso haciendo scroll hasta el fondo.
+
+Dos causas distintas, dos fixes:
+- **`SCROLL_BOTTOM_INSET` (`src/theme/layout.ts`) estaba subestimado** — el `+40` original no cubría la altura real de `ResumeWorkoutBubble` (~80px) ni el `insets.bottom` que la burbuja sí suma a su posición pero este padding no. Subido a `TAB_BAR_CLEARANCE + 120`. Afecta a **todas** las pantallas con tabs y scroll, no solo Inicio del alumno.
+- **`ActivityHeatmap` en sí era demasiado alta** en la posición de reposo (sin scrollear) — el padding de arriba solo ayuda una vez que se scrollea hasta el fondo, no cambia lo que se ve al abrir la pantalla. Iteró varias veces en vivo con Ernesto: probó cuadritos de 22px (le gustó con la burbuja presente, pero era el ancho lo que fallaba), luego 18px (seguía tapando con una rutina larga), hasta cerrar en **14px** — con eso la pantalla completa cabe sin scroll. `Card` bajó de `padding="lg"` a `"sm"`, y los márgenes internos (título, texto de días activos) también se recortaron.
+
+`ActivityHeatmap` terminó con una lógica de layout más elaborada que un tamaño de cuadrito fijo: `computeGridLayout()` llena el ancho disponible al 100% (nunca deja un tercio vacío) calculando el cuadrito exacto para 8 semanas, pero si eso excede el techo de 14px, agrega columnas (más meses de historial) en vez de agrandar el cuadrito — el ancho lleno manda, la altura de la tarjeta nunca crece por encima de lo aprobado. También ganó labels de mes (flotantes, posición absoluta para no forzar wrap en columnas angostas) y de día (L/M/V) que no tenía antes.
+
 ### Backlog sin romper en pasos
 
 Todo el backend (API REST + Postgres + motor de sync). Ver la bóveda: `Tareas/Proyectos/gym-app/00 - Resumen gym-app.md` § "Funcionalidades planeadas".
 
 **Descubribilidad del swipe (feedback de Ernesto, 2026-08-07):** las filas con `SwipeableRow` (plantillas, alumnos, cola de rutinas) no tienen ninguna pista visual de que se pueden deslizar — sin chevron, sin borde asomado, nada. Ernesto probó la app tras el cierre del Paso 16 y no encontró la acción hasta que se le explicó. Antes de dar el patrón por bueno en más pantallas, considerar algún indicio visual (ej. un borde/sombra sutil a la derecha de la tarjeta, o un peek de 4-6px del color del `tone`).
+
+**Notificación persistente + acceso directo durante el entrenamiento (pedido de Ernesto, 2026-08-08).** Con la sesión de Workout Mode abierta, quiere un temporizador visible constantemente (probablemente el descanso, no solo la duración total) y una forma rápida de volver a la sesión desde fuera de la app. Investigado pero **no iniciado**:
+
+- **iOS: Live Activity** (ActivityKit) — tarjeta en pantalla bloqueada/Dynamic Island con reloj que corre solo en background (`Text(timerInterval:)`), `widgetURL` abre `gymapp://` (el scheme ya existe en `app.json`) directo a `workout/active`. Requiere un **Widget Extension** nuevo (target Xcode separado, en Swift) — con Expo CNG eso es un config plugin, candidato **`@bacons/apple-targets`** (ojo: no es `expo-apple-targets`, ese nombre no existe en npm). Verificado 2026-08-08: v5.0.0, publicado 2026-07-17, peer dep `expo: ">=52"` — compatible con SDK 57 en el papel, sin probar en este repo todavía. Mínimo iOS 16.1, sí se prueba en simulador.
+- **Android: sin equivalente ni paquete identificado todavía.** El mecanismo nativo es un foreground service + notificación con `setUsesChronometer(true)`; no se investigó ninguna librería concreta para SDK 57 — **pendiente real, Ernesto la pidió explícitamente, no es opcional/nice-to-have solo-iOS.**
+- Camino intermedio más barato si se quiere algo ya: notificación local de `expo-notifications` al terminar el descanso (vibra, sin reloj visible ni deep link bonito) — resuelve el aviso pero no el "ver el tiempo corriendo" ni el acceso directo.
+- Aún sin decidir qué reloj mostrar (descanso vs. duración total vs. ambos) ni si se ataca iOS primero y Android después o en paralelo.
 
 ---
 
